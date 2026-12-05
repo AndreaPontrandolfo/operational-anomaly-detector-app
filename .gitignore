@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build & framework caches
+dist/
+.output/
+.tanstack/
+.nitro/
+coverage/
+*.tsbuildinfo
+
+# Local runtime data & secrets
+data/runs/
+.env
+.env.*
+!.env.example
+
+# Local workspaces & tooling scratch
+.worktrees/
+.superpowers/
+
+# OS files
+.DS_Store

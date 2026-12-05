@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+.pnpm-store/
+src/routeTree.gen.ts
+.output/
+dist/
+.tanstack/
+.nitro/
+data/runs/
+docs/

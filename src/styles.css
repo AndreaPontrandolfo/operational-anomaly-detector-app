@@ -1,0 +1,10 @@
+@layer mantine, mantine-datatable;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: var(--mantine-color-gray-0);
+}

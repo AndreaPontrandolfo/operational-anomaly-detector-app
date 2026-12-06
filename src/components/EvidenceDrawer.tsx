@@ -133,6 +133,7 @@ export const EvidenceDrawer = ({
               <Table.Tr>
                 <Table.Th>Line</Table.Th>
                 <Table.Th>Event</Table.Th>
+                <Table.Th>Account</Table.Th>
                 <Table.Th>Time</Table.Th>
                 <Table.Th>Amount</Table.Th>
                 <Table.Th>Status</Table.Th>
@@ -146,6 +147,7 @@ export const EvidenceDrawer = ({
                   <Table.Tr key={`${String(row.lineNumber)}-${row.eventId}`}>
                     <Table.Td>{row.lineNumber}</Table.Td>
                     <Table.Td>{row.eventId}</Table.Td>
+                    <Table.Td>{row.accountId}</Table.Td>
                     <Table.Td>{row.timestamp}</Table.Td>
                     <Table.Td>
                       {row.amount.toLocaleString("en-US")} {row.currency}

@@ -358,9 +358,17 @@ describe("generateDeterministicSynthesis", () => {
   test("corrupted feed fixture keeps quarantined rows and anomalies grounded", () => {
     const context = corruptedFeed();
 
+    const content = generateDeterministicSynthesis(context);
+
     expect(context.dataQuality.quarantinedCount).toBe(4);
     expect(context.dataQuality.quarantinedRows).toHaveLength(4);
     expect(context.anomalies.length).toBeGreaterThan(0);
+    expect(content.measured_facts.map((fact) => fact.statement)).toStrictEqual(
+      expect.arrayContaining([
+        "Quarantine reason invalid_timestamp was counted 3 times.",
+        "Quarantine reason missing_currency was counted 2 times.",
+      ]),
+    );
     expectVerifiedSynthesis(context);
   });
 });

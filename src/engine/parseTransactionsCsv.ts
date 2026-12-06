@@ -33,9 +33,12 @@ const headerAliases = new Map<string, string>([
   ["event_id", "event_id"],
   ["event_type", "type"],
   ["status", "status"],
+  ["time", "timestamp"],
   ["timestamp", "timestamp"],
+  ["transaction_id", "event_id"],
   ["tx_id", "event_id"],
   ["type", "type"],
+  ["user_id", "account_id"],
 ]);
 
 const isoDatetimePattern =

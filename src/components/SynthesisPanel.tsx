@@ -72,6 +72,7 @@ const readFlawedClaims = (payload: unknown): string[] => {
 const anomalyPills = (
   anomalyIds: readonly string[],
   onSelectAnomaly: (anomalyId: string) => void,
+  linksDisabled: boolean,
 ): ReactElement | null => {
   if (anomalyIds.length === 0) {
     return null;
@@ -80,6 +81,19 @@ const anomalyPills = (
   return (
     <Group gap={6}>
       {anomalyIds.map((anomalyId) => {
+        if (linksDisabled) {
+          return (
+            <Badge
+              key={anomalyId}
+              color="gray"
+              title="Regenerate synthesis to link updated anomaly IDs"
+              variant="light"
+            >
+              {anomalyId}
+            </Badge>
+          );
+        }
+
         return (
           <Badge
             key={anomalyId}
@@ -181,7 +195,7 @@ const simulationPanel = (
               gap={4}
             >
               <Text size="sm">{fact.statement}</Text>
-              {anomalyPills(fact.anomaly_ids, onSelectAnomaly)}
+              {anomalyPills(fact.anomaly_ids, onSelectAnomaly, false)}
             </Stack>
           );
         })}
@@ -248,7 +262,9 @@ export const SynthesisPanel = ({
         <SimpleGrid cols={{ base: 1, md: 2 }}>
           <Stack gap="sm">
             <Title order={2} size="h4">
-              Measured Facts (Verified)
+              {stale
+                ? "Measured Facts (Stale — regenerate)"
+                : "Measured Facts (Verified)"}
             </Title>
             {synthesisContent.measured_facts.length === 0 ? (
               <Text c="dimmed" size="sm">
@@ -262,7 +278,7 @@ export const SynthesisPanel = ({
                     gap={6}
                   >
                     <Text size="sm">{fact.statement}</Text>
-                    {anomalyPills(fact.anomaly_ids, onSelectAnomaly)}
+                    {anomalyPills(fact.anomaly_ids, onSelectAnomaly, stale)}
                   </Stack>
                 );
               })
@@ -291,7 +307,11 @@ export const SynthesisPanel = ({
                         </Text>
                         {item.suggested_check}
                       </Text>
-                      {anomalyPills(item.related_anomaly_ids, onSelectAnomaly)}
+                      {anomalyPills(
+                        item.related_anomaly_ids,
+                        onSelectAnomaly,
+                        stale,
+                      )}
                     </Stack>
                   );
                 })

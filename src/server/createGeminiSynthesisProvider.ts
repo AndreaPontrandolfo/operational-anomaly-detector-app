@@ -67,8 +67,22 @@ const synthesisResponseSchema = {
   type: Type.OBJECT,
 } satisfies Schema;
 
+interface PromptAnomaly {
+  id: string;
+  rule: Anomaly["rule"];
+  severity: Anomaly["severity"];
+  measuredValue: number;
+  thresholdValue: number;
+  unit: string;
+  accountId: string;
+  rowNumbers: readonly number[];
+  eventCount: number;
+  timestampStart: string;
+  timestampEnd: string;
+}
+
 interface GeminiPromptPayload {
-  anomalies: Anomaly[];
+  anomalies: PromptAnomaly[];
   dataQuality: Pick<
     DataQualityReport,
     "issueCountsByReason" | "quarantinedCount" | "totalRows" | "validRows"
@@ -77,7 +91,25 @@ interface GeminiPromptPayload {
   thresholds: RuleThresholds;
 }
 
-const selectPromptAnomalies = (anomalies: readonly Anomaly[]): Anomaly[] => {
+const toPromptAnomaly = (anomaly: Anomaly): PromptAnomaly => {
+  return {
+    accountId: anomaly.accountId,
+    eventCount: anomaly.eventIds.length,
+    id: anomaly.id,
+    measuredValue: anomaly.measuredValue,
+    rowNumbers: anomaly.rowNumbers,
+    rule: anomaly.rule,
+    severity: anomaly.severity,
+    thresholdValue: anomaly.thresholdValue,
+    timestampEnd: anomaly.timestampEnd,
+    timestampStart: anomaly.timestampStart,
+    unit: anomaly.unit,
+  };
+};
+
+const selectPromptAnomalies = (
+  anomalies: readonly Anomaly[],
+): PromptAnomaly[] => {
   return [...anomalies]
     .toSorted((left, right) => {
       const bySeverity =
@@ -93,7 +125,8 @@ const selectPromptAnomalies = (anomalies: readonly Anomaly[]): Anomaly[] => {
 
       return left.id.localeCompare(right.id);
     })
-    .slice(0, maxAnomaliesInPrompt);
+    .slice(0, maxAnomaliesInPrompt)
+    .map((anomaly) => toPromptAnomaly(anomaly));
 };
 
 const buildPromptPayload = (context: SynthesisContext): GeminiPromptPayload => {

@@ -35,7 +35,7 @@ Production:
 pnpm build && pnpm start
 ```
 
-`pnpm start` runs `node .output/server/index.mjs`. `.env` and `data/runs/` are gitignored. Copy `.env.example` rather than committing secrets.
+`pnpm start` runs `node --env-file-if-exists=.env .output/server/index.mjs` (Node >= 22.23.1). `.env` and `data/runs/` are gitignored. Copy `.env.example` rather than committing secrets.
 
 ## Bundled sample datasets
 
@@ -64,10 +64,10 @@ Server functions cover bootstrap, CSV upload, sample load, threshold re-run, tri
 ### Explicit assumptions
 
 - The domain is payment and operational transactions. Required headers are `event_id`, `timestamp`, `account_id`, `amount`, `currency`, and `status`. `type` and `country` are optional.
-- Headers are trimmed, lowercased, and matched through aliases: `tx_id` → `event_id`, `created_at` → `timestamp`, `customer_id` → `account_id`, `event_type` → `type`.
+- Headers are trimmed, lowercased, and matched through aliases: `tx_id` and `transaction_id` → `event_id`, `created_at` and `time` → `timestamp`, `customer_id` and `user_id` → `account_id`, `event_type` → `type`.
 - `csv-parse/sync` keeps the exact 1-based CSV line number. Invalid rows go to `dataQuality.quarantinedRows` and stay out of numeric thresholds.
 - Amounts are finite and `>= 0`. Currency is a 3-letter code. Status is `completed`, `failed`, `pending`, or `reversed`. Timestamps are ISO-8601.
-- The model never receives raw CSV text. `GEMINI_API_KEY` is never sent to the browser.
+- The Gemini prompt sends structured anomaly summaries and identifiers (`accountId`, row numbers, event counts, measured values, and thresholds). Raw CSV rows and free-text fields (`type`, `country`, raw row values, titles, and summaries) never reach the model. `GEMINI_API_KEY` is never sent to the browser.
 - v1 is a single Node process with a local JSON store. There is no auth, no relational database, no streaming ingestion, and no learned anomaly model.
 
 ### Approaches considered
@@ -93,7 +93,7 @@ Each anomaly carries `id` (`ANM-001`, …), a deterministic `fingerprint`, `rule
 
 ## AI reliability and anti-hallucination controls
 
-The provider receives structured JSON only: run name, active thresholds, data-quality counts (`totalRows`, `validRows`, `quarantinedCount`, `issueCountsByReason`), and at most 50 anomalies ranked by severity. Raw CSV text, quarantined row bodies, and unvalidated fields stay out of the prompt.
+The provider receives structured JSON only: run name, active thresholds, data-quality counts (`totalRows`, `validRows`, `quarantinedCount`, `issueCountsByReason`), and at most 50 anomaly summaries ranked by severity. Each anomaly item is `{ id, rule, severity, measuredValue, thresholdValue, unit, accountId, rowNumbers, eventCount, timestampStart, timestampEnd }`. Raw CSV rows, quarantined row bodies, and free-text fields (`type`, `country`, raw row values, `title`, `summary`, `metadata`, and `eventIds`) never reach the model.
 
 Gemini (`createGeminiSynthesisProvider`) calls `@google/genai` with `temperature: 0.2`, `responseMimeType: "application/json"`, a response schema, and a 15-second timeout. Output is parsed with Zod into:
 

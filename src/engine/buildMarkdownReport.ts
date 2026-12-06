@@ -142,10 +142,17 @@ const dataQualitySection = (dataQuality: DataQualityReport): string => {
 
 const measuredFactsSection = (run: AnalysisRun): string => {
   const { measured_facts: facts } = run.synthesis.content;
+  const heading = run.synthesis.stale
+    ? "## Measured Facts (Stale — regenerate required)"
+    : "## Measured Facts (Verified)";
+  const warning = run.synthesis.stale
+    ? ["Rule thresholds changed after synthesis generation.", ""]
+    : [];
 
   return joinLines([
-    "## Measured Facts (Verified)",
+    heading,
     "",
+    ...warning,
     ...(facts.length === 0
       ? ["- None recorded."]
       : facts.map((fact) => `- ${fact.statement}`)),

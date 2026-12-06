@@ -20,6 +20,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { createFileRoute } from "@tanstack/react-router";
 import { AnomaliesTable } from "@/components/AnomaliesTable";
 import { AnomalyCharts } from "@/components/AnomalyCharts";
+import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { DataQualityPanel } from "@/components/DataQualityPanel";
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
@@ -372,8 +373,6 @@ const IndexPage = (): ReactElement => {
                 setError(
                   "That run could not be deleted. It may already have been removed.",
                 );
-
-                return;
               }
 
               const isActiveRun = activeRunRef.current?.id === runId;
@@ -560,88 +559,92 @@ const IndexPage = (): ReactElement => {
             />
             <AnomalyCharts run={activeRun} />
             <DataQualityPanel dataQuality={activeRun.dataQuality} />
-            <SynthesisPanel
-              regenerating={pending === "regenerate"}
-              simulation={simulation}
-              simulating={pending === "simulate"}
-              stale={activeRun.synthesis.stale}
-              synthesisAudit={activeRun.synthesis.audit}
-              synthesisContent={activeRun.synthesis.content}
-              onDismissSimulation={() => {
-                setSimulation(null);
-              }}
-              onRegenerate={() => {
-                const run = requireActiveRun();
+            <AppErrorBoundary>
+              <SynthesisPanel
+                regenerating={pending === "regenerate"}
+                simulation={simulation}
+                simulating={pending === "simulate"}
+                stale={activeRun.synthesis.stale}
+                synthesisAudit={activeRun.synthesis.audit}
+                synthesisContent={activeRun.synthesis.content}
+                onDismissSimulation={() => {
+                  setSimulation(null);
+                }}
+                onRegenerate={() => {
+                  const run = requireActiveRun();
 
-                if (run === null) {
-                  return;
-                }
-
-                setSimulation(null);
-                start("regenerate", async (token) => {
-                  const updated = await regenerateSynthesisFn({
-                    data: { runId: run.id },
-                  });
-
-                  if (token !== generation.current) {
+                  if (run === null) {
                     return;
                   }
 
-                  commitRun(updated);
-                });
-              }}
-              onSelectAnomaly={(anomalyId) => {
-                const run = activeRunRef.current;
+                  setSimulation(null);
+                  start("regenerate", async (token) => {
+                    const updated = await regenerateSynthesisFn({
+                      data: { runId: run.id },
+                    });
 
-                if (!run?.anomalies.some((item) => item.id === anomalyId)) {
-                  setError(`Anomaly ${anomalyId} is not in this run.`);
+                    if (token !== generation.current) {
+                      return;
+                    }
 
-                  return;
-                }
-
-                setError(null);
-                selectedIdRef.current = anomalyId;
-                setSelectedAnomalyId(anomalyId);
-                setIsDrawerOpen(true);
-                setRevealNonce((current) => current + 1);
-              }}
-              onSimulate={() => {
-                const run = requireActiveRun();
-
-                if (run === null) {
-                  return;
-                }
-
-                start("simulate", async (token) => {
-                  const result = await simulateHallucinationFn({
-                    data: { runId: run.id },
+                    commitRun(updated);
                   });
+                }}
+                onSelectAnomaly={(anomalyId) => {
+                  const run = activeRunRef.current;
 
-                  if (token !== generation.current) {
+                  if (!run?.anomalies.some((item) => item.id === anomalyId)) {
+                    setError(`Anomaly ${anomalyId} is not in this run.`);
+
                     return;
                   }
 
-                  setSimulation(result);
-                });
-              }}
-            />
+                  setError(null);
+                  selectedIdRef.current = anomalyId;
+                  setSelectedAnomalyId(anomalyId);
+                  setIsDrawerOpen(true);
+                  setRevealNonce((current) => current + 1);
+                }}
+                onSimulate={() => {
+                  const run = requireActiveRun();
+
+                  if (run === null) {
+                    return;
+                  }
+
+                  start("simulate", async (token) => {
+                    const result = await simulateHallucinationFn({
+                      data: { runId: run.id },
+                    });
+
+                    if (token !== generation.current) {
+                      return;
+                    }
+
+                    setSimulation(result);
+                  });
+                }}
+              />
+            </AppErrorBoundary>
             <Stack gap="sm">
               <Title order={2} size="h4">
                 Anomalies
               </Title>
-              <AnomaliesTable
-                key={`${activeRun.id}:${String(revealNonce)}`}
-                anomalies={activeRun.anomalies}
-                loading={tableLoadingActions.includes(pending)}
-                revealNonce={revealNonce}
-                selectedAnomalyId={selectedAnomalyId}
-                triage={activeRun.triage}
-                onSelectAnomaly={(anomalyId) => {
-                  selectedIdRef.current = anomalyId;
-                  setSelectedAnomalyId(anomalyId);
-                  setIsDrawerOpen(true);
-                }}
-              />
+              <AppErrorBoundary>
+                <AnomaliesTable
+                  key={`${activeRun.id}:${String(revealNonce)}`}
+                  anomalies={activeRun.anomalies}
+                  loading={tableLoadingActions.includes(pending)}
+                  revealNonce={revealNonce}
+                  selectedAnomalyId={selectedAnomalyId}
+                  triage={activeRun.triage}
+                  onSelectAnomaly={(anomalyId) => {
+                    selectedIdRef.current = anomalyId;
+                    setSelectedAnomalyId(anomalyId);
+                    setIsDrawerOpen(true);
+                  }}
+                />
+              </AppErrorBoundary>
             </Stack>
             <EvidenceDrawer
               key={selectedAnomalyId ?? "none"}

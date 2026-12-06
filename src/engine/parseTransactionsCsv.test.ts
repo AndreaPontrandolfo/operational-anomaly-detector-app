@@ -69,6 +69,36 @@ describe("parseTransactionsCsv", () => {
     });
   });
 
+  test("maps transaction_id, time, and user_id headers", () => {
+    const csv = [
+      "transaction_id,time,user_id,amount,currency,status",
+      "evt-9,2026-01-02T03:04:05.000Z,acct-9,12.5,usd,completed",
+    ].join("\n");
+
+    const result = parseTransactionsCsv(csv);
+
+    expect(result.transactions).toHaveLength(1);
+    expect(result.transactions[0]).toMatchObject({
+      accountId: "acct-9",
+      eventId: "evt-9",
+      timestamp: "2026-01-02T03:04:05.000Z",
+    });
+    expect(result.dataQuality.detectedHeaders).toStrictEqual([
+      "event_id",
+      "timestamp",
+      "account_id",
+      "amount",
+      "currency",
+      "status",
+    ]);
+    expect(result.dataQuality.mappedAliases).toStrictEqual({
+      account_id: "user_id",
+      event_id: "transaction_id",
+      timestamp: "time",
+    });
+    expect(result.dataQuality.quarantinedCount).toBe(0);
+  });
+
   test("strips UTF-8 BOM, handles CRLF line endings, quoted commas, and trailing blank lines", () => {
     const csv =
       "\uFEFFevent_id,timestamp,account_id,type,amount,currency,status,country\r\n" +

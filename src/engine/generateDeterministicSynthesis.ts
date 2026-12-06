@@ -87,10 +87,10 @@ export const generateDeterministicSynthesis = (
     dataQuality.issueCountsByReason,
   ).toSorted(([left], [right]) => left.localeCompare(right));
 
-  for (const [, count] of reasonEntries) {
+  for (const [reason, count] of reasonEntries) {
     measuredFacts.push({
       anomaly_ids: [...anomalyIds],
-      statement: `A quarantine reason was counted ${String(count)} times.`,
+      statement: `Quarantine reason ${reason} was counted ${String(count)} times.`,
     });
   }
 

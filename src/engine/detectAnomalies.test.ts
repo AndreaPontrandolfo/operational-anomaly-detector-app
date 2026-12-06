@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { computeAnomalyFingerprint } from "./computeAnomalyFingerprint";
 import { detectAnomalies } from "./detectAnomalies";
+import { generateDeterministicSynthesis } from "./generateDeterministicSynthesis";
 import { parseTransactionsCsv } from "./parseTransactionsCsv";
 import {
   type Anomaly,
@@ -10,6 +11,7 @@ import {
   type ParsedTransaction,
   type TransactionStatus,
 } from "./schemas";
+import { verifySynthesis } from "./verifySynthesis";
 
 const MAD_SCALE = 1.4826;
 const MINUTE_MS = 60_000;
@@ -564,5 +566,31 @@ describe("detectAnomalies", () => {
     expect(detectAnomalies(parsed.transactions).length).toBeGreaterThanOrEqual(
       2,
     );
+  });
+
+  test("bundled samples pass parse, detection, synthesis, and verification", () => {
+    const sampleFiles = [
+      "clean_baseline.csv",
+      "corrupted_feed.csv",
+      "incident_burst.csv",
+    ] as const;
+
+    for (const fileName of sampleFiles) {
+      const parsed = parseTransactionsCsv(readSample(fileName));
+      const anomalies = detectAnomalies(parsed.transactions);
+      const context = {
+        anomalies,
+        dataQuality: parsed.dataQuality,
+        runName: fileName,
+        thresholds: DEFAULT_THRESHOLDS,
+      };
+      const result = verifySynthesis(
+        generateDeterministicSynthesis(context),
+        context,
+      );
+
+      expect(result.passed).toBeTruthy();
+      expect(result.violations).toHaveLength(0);
+    }
   });
 });

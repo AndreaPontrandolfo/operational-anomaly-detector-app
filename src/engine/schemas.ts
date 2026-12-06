@@ -178,6 +178,7 @@ const verificationViolationCodeSchema = z.enum([
   "UNGROUNDED_NUMBER",
   "CAUSAL_LANGUAGE_IN_FACT",
   "MISSING_DATA_LIMITATION",
+  "INVALID_RESPONSE_FORMAT",
 ]);
 
 const verificationViolationSchema = z.strictObject({

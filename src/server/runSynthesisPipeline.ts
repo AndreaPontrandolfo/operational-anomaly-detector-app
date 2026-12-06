@@ -120,7 +120,7 @@ const formatViolation = (
   error: SynthesisFormatError,
 ): VerificationViolation => {
   return {
-    code: "MISSING_ANOMALY_CITATION",
+    code: "INVALID_RESPONSE_FORMAT",
     field: "content",
     message: error.message,
   };

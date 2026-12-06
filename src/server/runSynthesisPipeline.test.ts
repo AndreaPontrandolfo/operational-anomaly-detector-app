@@ -217,6 +217,7 @@ describe("runSynthesisPipeline", () => {
       undefined,
       [
         expect.objectContaining({
+          code: "INVALID_RESPONSE_FORMAT",
           field: "content",
           message: "Gemini returned invalid JSON.",
         }),
@@ -227,6 +228,13 @@ describe("runSynthesisPipeline", () => {
       attempts: 2,
       mode: "gemini",
       verifierPassed: true,
+      violationsCaught: [
+        expect.objectContaining({
+          code: "INVALID_RESPONSE_FORMAT",
+          field: "content",
+          message: "Gemini returned invalid JSON.",
+        }),
+      ],
     });
   });
 
@@ -254,5 +262,12 @@ describe("runSynthesisPipeline", () => {
     expect(result.audit.fallbackReason).toContain(
       "Gemini returned invalid JSON.",
     );
+    expect(result.audit.violationsCaught).toStrictEqual([
+      expect.objectContaining({
+        code: "INVALID_RESPONSE_FORMAT",
+        field: "content",
+        message: "Gemini returned invalid JSON.",
+      }),
+    ]);
   });
 });

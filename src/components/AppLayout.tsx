@@ -87,7 +87,11 @@ export const AppLayout = ({
           wrap="nowrap"
           style={{ overflow: "hidden" }}
         >
-          <Group gap="sm" wrap="nowrap" style={{ minWidth: 0 }}>
+          <Group
+            gap="sm"
+            wrap="nowrap"
+            style={{ flex: "1 1 auto", minWidth: 0 }}
+          >
             <Burger
               aria-label={navbarOpened ? "Close navigation" : "Open navigation"}
               hiddenFrom="md"
@@ -106,7 +110,7 @@ export const AppLayout = ({
               Operational Anomaly Assistant
             </Text>
           </Group>
-          <Group gap="xs" wrap="nowrap">
+          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
             {run === null ? null : (
               <Text
                 c="dimmed"
@@ -123,12 +127,17 @@ export const AppLayout = ({
               <Badge
                 color={run.source === "sample" ? "teal" : "gray"}
                 variant="light"
+                visibleFrom="sm"
               >
                 {sourceLabel(run.source)}
               </Badge>
             )}
             {aiMode === null ? null : (
-              <Badge color={aiModeColors[aiMode]} variant="light">
+              <Badge
+                color={aiModeColors[aiMode]}
+                variant="light"
+                visibleFrom="xs"
+              >
                 {aiModeLabels[aiMode]}
               </Badge>
             )}
@@ -136,11 +145,15 @@ export const AppLayout = ({
               <Menu position="bottom-end" width={220}>
                 <Menu.Target>
                   <Button
+                    aria-label="Export Report"
                     leftSection={<IconDownload size={16} />}
                     size="compact-sm"
+                    style={{ flexShrink: 0 }}
                     variant="light"
                   >
-                    Export Report
+                    <Text inherit component="span" visibleFrom="xs">
+                      Export Report
+                    </Text>
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown>

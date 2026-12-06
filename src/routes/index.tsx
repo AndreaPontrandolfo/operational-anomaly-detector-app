@@ -372,26 +372,29 @@ const IndexPage = (): ReactElement => {
                 setError(
                   "That run could not be deleted. It may already have been removed.",
                 );
+
+                return;
               }
 
+              const isActiveRun = activeRunRef.current?.id === runId;
               const remaining = runs.filter((item) => item.id !== runId);
 
               setRuns(remaining);
 
-              if (activeRunRef.current?.id !== runId) {
+              if (!isActiveRun) {
                 return;
               }
 
+              activeRunRef.current = null;
+              setActiveRun(null);
               setSimulation(null);
               selectedIdRef.current = null;
               setSelectedAnomalyId(null);
               setIsDrawerOpen(false);
+
               const nextRun = remaining[0];
 
               if (nextRun === undefined) {
-                activeRunRef.current = null;
-                setActiveRun(null);
-
                 return;
               }
 

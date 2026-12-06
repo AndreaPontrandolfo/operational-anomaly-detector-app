@@ -175,6 +175,23 @@ describe("parseTransactionsCsv", () => {
     });
   });
 
+  test("parses a valid pre-1970 ISO timestamp without throwing", () => {
+    const csv = [
+      REQUIRED_HEADER,
+      "evt-pre-epoch,1969-12-31T23:59:59Z,acct-1,card,12.5,usd,completed,US",
+    ].join("\n");
+
+    const result = parseTransactionsCsv(csv);
+
+    expect(result.transactions).toHaveLength(1);
+    expect(result.transactions[0]).toMatchObject({
+      eventId: "evt-pre-epoch",
+      timestamp: "1969-12-31T23:59:59Z",
+      timestampMs: -1000,
+    });
+    expect(result.dataQuality.quarantinedCount).toBe(0);
+  });
+
   test("rejects oversized CSV exceeding maxBytes or maxRows", () => {
     const oversizedCsv = "a".repeat(5 * 1024 * 1024 + 1);
 

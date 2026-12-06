@@ -77,7 +77,7 @@ const parsedTransactionSchema = z.strictObject({
   raw: rawRowSchema,
   status: transactionStatusSchema,
   timestamp: z.string().trim().min(1),
-  timestampMs: z.int().nonnegative(),
+  timestampMs: z.int(),
   type: z.string().trim().min(1).optional(),
 });
 
@@ -246,7 +246,9 @@ const analysisRunSchema = z.strictObject({
   dataQuality: dataQualityReportSchema,
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
-  rawCsv: z.string().trim(),
+  // Keep the uploaded payload verbatim; trim would strip a leading BOM and trailing blank lines.
+  // eslint-disable-next-line zod/prefer-string-schema-with-trim
+  rawCsv: z.string(),
   sampleId: z.string().trim().min(1).optional(),
   source: sourceSchema,
   synthesis: synthesisRecordSchema,

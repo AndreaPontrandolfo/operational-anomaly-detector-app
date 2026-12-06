@@ -133,6 +133,43 @@ describe("detectAnomalies", () => {
     expectValidAnomalies(anomalies);
   });
 
+  test("emits only the exact-id anomaly when the same event is replayed within 60 seconds", () => {
+    const transactions = [
+      buildTransaction({
+        amount: 42.5,
+        eventId: "EVT-REPLAY",
+        lineNumber: 2,
+        timestamp: "2026-03-01T12:00:00.000Z",
+      }),
+      buildTransaction({
+        amount: 42.5,
+        eventId: "EVT-REPLAY",
+        lineNumber: 3,
+        timestamp: "2026-03-01T12:00:20.000Z",
+      }),
+      buildTransaction({
+        amount: 42.5,
+        eventId: "EVT-REPLAY",
+        lineNumber: 4,
+        timestamp: "2026-03-01T12:00:40.000Z",
+      }),
+    ];
+
+    const anomalies = detectAnomalies(transactions);
+
+    expect(anomalies).toHaveLength(1);
+    expect(anomalies[0]).toMatchObject({
+      eventIds: ["EVT-REPLAY", "EVT-REPLAY", "EVT-REPLAY"],
+      fingerprint: computeAnomalyFingerprint({
+        accountId: "ACC-1001",
+        primaryKey: "id:EVT-REPLAY",
+        rule: "DUPLICATE_TRANSACTION",
+      }),
+      rowNumbers: [2, 3, 4],
+      rule: "DUPLICATE_TRANSACTION",
+    });
+  });
+
   test("caps evidence rows at 20 while keeping every duplicate line number", () => {
     const transactions = repeatTransactions(21, (index) => {
       return buildTransaction({

@@ -254,6 +254,20 @@ const clusterByGap = (
   return clusters;
 };
 
+const earliestRowPerEvent = (
+  rows: readonly ParsedTransaction[],
+): ParsedTransaction[] => {
+  const earliestByEventId = new Map<string, ParsedTransaction>();
+
+  for (const row of orderedByTime(rows)) {
+    if (!earliestByEventId.has(row.eventId)) {
+      earliestByEventId.set(row.eventId, row);
+    }
+  }
+
+  return [...earliestByEventId.values()];
+};
+
 const detectNearDuplicates = (
   transactions: readonly ParsedTransaction[],
   thresholds: RuleThresholds,
@@ -265,7 +279,7 @@ const detectNearDuplicates = (
     transactions,
     (row) => `${row.accountId}|${row.currency}|${String(row.amount)}`,
   ).values()) {
-    for (const cluster of clusterByGap(rows, windowMs)) {
+    for (const cluster of clusterByGap(earliestRowPerEvent(rows), windowMs)) {
       const earliest = orderedByTime(cluster)[0];
 
       if (earliest === undefined) {

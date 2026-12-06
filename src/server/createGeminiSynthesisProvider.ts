@@ -1,0 +1,201 @@
+import { GoogleGenAI, type Schema, Type } from "@google/genai";
+import {
+  type Anomaly,
+  type DataQualityReport,
+  type RuleThresholds,
+  type SynthesisContent,
+  SynthesisContentSchema,
+  type VerificationViolation,
+} from "@/engine/schemas";
+import type { SynthesisContext } from "@/engine/verifySynthesis";
+import { SynthesisFormatError } from "./SynthesisFormatError";
+
+export interface SynthesisProvider {
+  generate: (
+    context: SynthesisContext,
+    retryErrors?: readonly VerificationViolation[],
+  ) => Promise<SynthesisContent>;
+  readonly model?: string;
+  readonly name: string;
+}
+
+const defaultTimeoutMs = 15_000;
+const maxAnomaliesInPrompt = 50;
+const synthesisTemperature = 0.2;
+
+const severityRank: Record<Anomaly["severity"], number> = {
+  high: 0,
+  low: 2,
+  medium: 1,
+};
+
+const stringSchema = { type: Type.STRING } satisfies Schema;
+
+const stringArraySchema = {
+  items: stringSchema,
+  type: Type.ARRAY,
+} satisfies Schema;
+
+const synthesisResponseSchema = {
+  properties: {
+    data_limitations: stringArraySchema,
+    hypotheses: {
+      items: {
+        properties: {
+          hypothesis: stringSchema,
+          related_anomaly_ids: stringArraySchema,
+          suggested_check: stringSchema,
+        },
+        required: ["hypothesis", "related_anomaly_ids", "suggested_check"],
+        type: Type.OBJECT,
+      },
+      type: Type.ARRAY,
+    },
+    measured_facts: {
+      items: {
+        properties: {
+          anomaly_ids: stringArraySchema,
+          statement: stringSchema,
+        },
+        required: ["anomaly_ids", "statement"],
+        type: Type.OBJECT,
+      },
+      type: Type.ARRAY,
+    },
+  },
+  required: ["data_limitations", "hypotheses", "measured_facts"],
+  type: Type.OBJECT,
+} satisfies Schema;
+
+interface GeminiPromptPayload {
+  anomalies: Anomaly[];
+  dataQuality: Pick<
+    DataQualityReport,
+    "issueCountsByReason" | "quarantinedCount" | "totalRows" | "validRows"
+  >;
+  runName: string;
+  thresholds: RuleThresholds;
+}
+
+const selectPromptAnomalies = (anomalies: readonly Anomaly[]): Anomaly[] => {
+  return [...anomalies]
+    .toSorted((left, right) => {
+      const bySeverity =
+        severityRank[left.severity] - severityRank[right.severity];
+
+      if (bySeverity !== 0) {
+        return bySeverity;
+      }
+
+      if (left.measuredValue !== right.measuredValue) {
+        return right.measuredValue - left.measuredValue;
+      }
+
+      return left.id.localeCompare(right.id);
+    })
+    .slice(0, maxAnomaliesInPrompt);
+};
+
+const buildPromptPayload = (context: SynthesisContext): GeminiPromptPayload => {
+  return {
+    anomalies: selectPromptAnomalies(context.anomalies),
+    dataQuality: {
+      issueCountsByReason: context.dataQuality.issueCountsByReason,
+      quarantinedCount: context.dataQuality.quarantinedCount,
+      totalRows: context.dataQuality.totalRows,
+      validRows: context.dataQuality.validRows,
+    },
+    runName: context.runName,
+    thresholds: context.thresholds,
+  };
+};
+
+const buildContents = (
+  context: SynthesisContext,
+  retryErrors: readonly VerificationViolation[] | undefined,
+): string => {
+  const payload = buildPromptPayload(context);
+  const lines = [
+    "Write an operational anomaly synthesis as JSON matching the response schema.",
+    "Use only the structured run JSON below. Do not use raw CSV and do not invent counts, amounts, or anomaly ids.",
+    "Keep measured_facts descriptive. Put causal or speculative language only in hypotheses.",
+    "If quarantinedCount is greater than zero, data_limitations must mention the excluded rows.",
+    `The run contains ${String(context.anomalies.length)} anomalies. The anomalies array includes the top ${String(payload.anomalies.length)} by severity, and dataQuality totals stay complete.`,
+    JSON.stringify(payload),
+  ];
+
+  if (retryErrors !== undefined && retryErrors.length > 0) {
+    lines.push(
+      "The previous response was rejected. Fix these issues exactly:",
+      JSON.stringify(retryErrors),
+    );
+  }
+
+  return lines.join("\n");
+};
+
+const formatErrorDetail = (error: unknown, fallback: string): string => {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message.trim();
+  }
+
+  return fallback;
+};
+
+const parseSynthesisResponse = (text: string | undefined): SynthesisContent => {
+  if (text === undefined || text.trim().length === 0) {
+    throw new SynthesisFormatError(
+      "Gemini returned an empty synthesis response.",
+    );
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new SynthesisFormatError(
+      `Gemini returned invalid JSON: ${formatErrorDetail(error, "Invalid JSON.")}`,
+    );
+  }
+
+  try {
+    return SynthesisContentSchema.parse(parsed);
+  } catch (error) {
+    throw new SynthesisFormatError(
+      `Gemini synthesis did not match the schema: ${formatErrorDetail(error, "Schema validation failed.")}`,
+    );
+  }
+};
+
+interface GeminiSynthesisProviderConfig {
+  apiKey: string;
+  model: string;
+  timeoutMs?: number;
+}
+
+export const createGeminiSynthesisProvider = (
+  config: GeminiSynthesisProviderConfig,
+): SynthesisProvider => {
+  const client = new GoogleGenAI({ apiKey: config.apiKey });
+  const timeoutMs = config.timeoutMs ?? defaultTimeoutMs;
+
+  return {
+    generate: async (context, retryErrors) => {
+      const response = await client.models.generateContent({
+        config: {
+          abortSignal: AbortSignal.timeout(timeoutMs),
+          responseMimeType: "application/json",
+          responseSchema: synthesisResponseSchema,
+          temperature: synthesisTemperature,
+        },
+        contents: buildContents(context, retryErrors),
+        model: config.model,
+      });
+
+      return parseSynthesisResponse(response.text);
+    },
+    model: config.model,
+    name: "gemini",
+  };
+};

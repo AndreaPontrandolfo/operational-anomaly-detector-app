@@ -77,19 +77,12 @@ const readStoredRun = async (filePath: string): Promise<AnalysisRun | null> => {
   }
 };
 
-/**
- * RunSummarySchema requires a number, while an untriaged run has no rate yet.
- */
-const falsePositiveRateFor = (run: AnalysisRun): number => {
-  return computeFalsePositiveRate(run.triage, run.anomalies) ?? 0;
-};
-
 const toRunSummary = (run: AnalysisRun): RunSummary => {
   return RunSummarySchema.parse({
     aiMode: run.synthesis.audit.mode,
     anomalyCount: run.anomalies.length,
     createdAt: run.createdAt,
-    falsePositiveRate: falsePositiveRateFor(run),
+    falsePositiveRate: computeFalsePositiveRate(run.triage, run.anomalies),
     id: run.id,
     name: run.name,
     quarantinedCount: run.dataQuality.quarantinedCount,

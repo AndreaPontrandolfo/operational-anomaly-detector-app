@@ -11,6 +11,7 @@ import {
   verifySynthesis,
 } from "@/engine/verifySynthesis";
 import type { SynthesisProvider } from "./createGeminiSynthesisProvider";
+import { SynthesisFormatError } from "./SynthesisFormatError";
 
 const deterministicProviderName = "deterministic";
 
@@ -115,6 +116,16 @@ const geminiRecord = (
   });
 };
 
+const formatViolation = (
+  error: SynthesisFormatError,
+): VerificationViolation => {
+  return {
+    code: "MISSING_ANOMALY_CITATION",
+    field: "content",
+    message: error.message,
+  };
+};
+
 const fallbackRecord = (
   context: SynthesisContext,
   provider: SynthesisProvider,
@@ -132,6 +143,39 @@ const fallbackRecord = (
   });
 };
 
+const retryAfterFormatError = async (
+  context: SynthesisContext,
+  provider: SynthesisProvider,
+  error: SynthesisFormatError,
+): Promise<SynthesisRecord> => {
+  const formatViolations = [formatViolation(error)];
+
+  try {
+    const second = await provider.generate(context, formatViolations);
+    const secondVerification = verifySynthesis(second, context);
+
+    if (secondVerification.passed) {
+      return geminiRecord(provider, second, 2, formatViolations);
+    }
+
+    return fallbackRecord(
+      context,
+      provider,
+      2,
+      [...formatViolations, ...secondVerification.violations],
+      "Verification failed after 2 attempts.",
+    );
+  } catch (secondError) {
+    return fallbackRecord(
+      context,
+      provider,
+      2,
+      formatViolations,
+      errorMessage(secondError),
+    );
+  }
+};
+
 const runProvider = async (
   context: SynthesisContext,
   provider: SynthesisProvider,
@@ -141,6 +185,10 @@ const runProvider = async (
   try {
     first = await provider.generate(context);
   } catch (error) {
+    if (error instanceof SynthesisFormatError) {
+      return retryAfterFormatError(context, provider, error);
+    }
+
     return fallbackRecord(context, provider, 1, [], errorMessage(error));
   }
 

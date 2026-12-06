@@ -8,6 +8,7 @@ import {
   type VerificationViolation,
 } from "@/engine/schemas";
 import type { SynthesisContext } from "@/engine/verifySynthesis";
+import { SynthesisFormatError } from "./SynthesisFormatError";
 
 export interface SynthesisProvider {
   generate: (
@@ -125,7 +126,7 @@ const buildContents = (
 
   if (retryErrors !== undefined && retryErrors.length > 0) {
     lines.push(
-      "The previous response failed verification. Fix these violations exactly:",
+      "The previous response was rejected. Fix these issues exactly:",
       JSON.stringify(retryErrors),
     );
   }
@@ -133,12 +134,38 @@ const buildContents = (
   return lines.join("\n");
 };
 
-const parseSynthesisResponse = (text: string | undefined): SynthesisContent => {
-  if (text === undefined || text.trim().length === 0) {
-    throw new Error("Gemini returned an empty synthesis response.");
+const formatErrorDetail = (error: unknown, fallback: string): string => {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message.trim();
   }
 
-  return SynthesisContentSchema.parse(JSON.parse(text));
+  return fallback;
+};
+
+const parseSynthesisResponse = (text: string | undefined): SynthesisContent => {
+  if (text === undefined || text.trim().length === 0) {
+    throw new SynthesisFormatError(
+      "Gemini returned an empty synthesis response.",
+    );
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new SynthesisFormatError(
+      `Gemini returned invalid JSON: ${formatErrorDetail(error, "Invalid JSON.")}`,
+    );
+  }
+
+  try {
+    return SynthesisContentSchema.parse(parsed);
+  } catch (error) {
+    throw new SynthesisFormatError(
+      `Gemini synthesis did not match the schema: ${formatErrorDetail(error, "Schema validation failed.")}`,
+    );
+  }
 };
 
 interface GeminiSynthesisProviderConfig {

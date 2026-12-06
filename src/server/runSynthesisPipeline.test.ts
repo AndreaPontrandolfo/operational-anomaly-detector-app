@@ -7,6 +7,7 @@ import {
 } from "@/engine/verifySynthesis";
 import type { SynthesisProvider } from "./createGeminiSynthesisProvider";
 import { runSynthesisPipeline } from "./runSynthesisPipeline";
+import { SynthesisFormatError } from "./SynthesisFormatError";
 
 const context: SynthesisContext = {
   anomalies: [],
@@ -185,6 +186,73 @@ describe("runSynthesisPipeline", () => {
     expect(result.audit.verifierPassed).toBeTruthy();
     expect(result.audit.fallbackReason).toContain(
       "timeout while calling Gemini",
+    );
+  });
+
+  test("retries once after invalid JSON and accepts the repaired output", async () => {
+    const repaired = generateDeterministicSynthesis(context);
+    const formatError = new SynthesisFormatError(
+      "Gemini returned invalid JSON.",
+    );
+    const seen: unknown[] = [];
+    const result = await runSynthesisPipeline({
+      context,
+      forceDemo: false,
+      provider: providerWith((synthesisContext, retryErrors) => {
+        seen.push(retryErrors);
+
+        if (synthesisContext.runName !== context.runName) {
+          return Promise.reject(formatError);
+        }
+
+        if (seen.length === 1) {
+          return Promise.reject(formatError);
+        }
+
+        return Promise.resolve(repaired);
+      }),
+    });
+
+    expect(seen).toStrictEqual([
+      undefined,
+      [
+        expect.objectContaining({
+          field: "content",
+          message: "Gemini returned invalid JSON.",
+        }),
+      ],
+    ]);
+    expect(result.content).toStrictEqual(repaired);
+    expect(result.audit).toMatchObject({
+      attempts: 2,
+      mode: "gemini",
+      verifierPassed: true,
+    });
+  });
+
+  test("falls back when both Gemini responses are invalid JSON", async () => {
+    let calls = 0;
+    const result = await runSynthesisPipeline({
+      context,
+      forceDemo: false,
+      provider: providerWith(() => {
+        calls = calls + 1;
+
+        return Promise.reject(
+          new SynthesisFormatError("Gemini returned invalid JSON."),
+        );
+      }),
+    });
+
+    expect(calls).toBe(2);
+    expect(result.content).toStrictEqual(
+      generateDeterministicSynthesis(context),
+    );
+    expect(result.audit.mode).toBe("fallback");
+    expect(result.audit.attempts).toBe(2);
+    expect(result.audit.verifierPassed).toBeTruthy();
+    expect(result.audit.fallbackReason).toContain(
+      "Gemini returned invalid JSON.",
     );
   });
 });

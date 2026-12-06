@@ -179,7 +179,10 @@ describe("createRunStore", () => {
     await writeFile(path.join(directory, "truncated.json"), "", "utf8");
 
     await expect(store.listRuns()).resolves.toStrictEqual([
-      expect.objectContaining({ id: run.id }),
+      expect.objectContaining({
+        falsePositiveRate: null,
+        id: run.id,
+      }),
     ]);
   });
 

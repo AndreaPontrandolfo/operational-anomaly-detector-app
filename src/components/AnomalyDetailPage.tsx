@@ -1,11 +1,13 @@
 import { DataTable } from "mantine-datatable";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import {
+  Affix,
   Alert,
   Badge,
   Button,
   DataList,
   Group,
+  Notification,
   Paper,
   Select,
   SimpleGrid,
@@ -13,6 +15,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { IconCheck } from "@tabler/icons-react";
 import { WorkspaceLayout } from "@/components/WorkspaceLayout";
 import type {
   AnalysisRun,
@@ -58,6 +61,10 @@ const triageOptions = [
 
 const isTriageStatus = (value: string): value is TriageStatus => {
   return triageOptions.some((option) => option.value === value);
+};
+
+const triageLabel = (value: TriageStatus): string => {
+  return triageOptions.find((option) => option.value === value)?.label ?? value;
 };
 
 const formatTimestamp = (iso: string): string => {
@@ -118,6 +125,21 @@ export const AnomalyDetailPage = ({
   const [status, setStatus] = useState<TriageStatus>(savedStatus);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (savedMessage === null) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setSavedMessage(null);
+    }, 4000);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [savedMessage]);
 
   if (anomaly === undefined) {
     return (
@@ -138,18 +160,22 @@ export const AnomalyDetailPage = ({
   const hasUnsavedChange = status !== savedStatus;
 
   const handleSaveTriage = (): void => {
+    const nextStatus = status;
+
     setIsSaving(true);
     setError(null);
+    setSavedMessage(null);
     updateTriageFn({
       data: {
         anomalyId: anomaly.id,
         note: "",
         runId: run.id,
-        status,
+        status: nextStatus,
       },
     })
       .then((updated) => {
         setRun(updated);
+        setSavedMessage(`Status updated to ${triageLabel(nextStatus)}.`);
       })
       .catch((saveError: unknown) => {
         setError(formatWorkspaceActionError(saveError));
@@ -175,7 +201,7 @@ export const AnomalyDetailPage = ({
             {error}
           </Alert>
         )}
-        <Group align="flex-start" justify="space-between" wrap="wrap">
+        <Stack>
           <Stack gap={4}>
             <Title order={1} size="h3">
               {anomaly.title}
@@ -199,7 +225,7 @@ export const AnomalyDetailPage = ({
               {severityLabels[anomaly.severity]}
             </Badge>
           </Group>
-        </Group>
+        </Stack>
         <SimpleGrid cols={{ base: 1, lg: 2 }}>
           <Paper withBorder p="md" radius="md">
             <Stack gap="sm">
@@ -380,6 +406,21 @@ export const AnomalyDetailPage = ({
           </Stack>
         </Paper>
       </Stack>
+      {savedMessage === null ? null : (
+        <Affix position={{ bottom: 20, right: 20 }}>
+          <Notification
+            withBorder
+            color="teal"
+            icon={<IconCheck size={18} />}
+            title="Triage updated"
+            onClose={() => {
+              setSavedMessage(null);
+            }}
+          >
+            {savedMessage}
+          </Notification>
+        </Affix>
+      )}
     </WorkspaceLayout>
   );
 };

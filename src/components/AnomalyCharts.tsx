@@ -89,12 +89,12 @@ export const AnomalyCharts = ({ run }: AnomalyChartsProps): ReactElement => {
               series={[
                 { color: "green", label: "Confirmed", name: "confirmed" },
                 {
-                  color: "orange",
+                  color: "red",
                   label: "False Positive",
                   name: "falsePositive",
                 },
                 {
-                  color: "yellow",
+                  color: "blue",
                   label: "Under scrutiny",
                   name: "underScrutiny",
                 },

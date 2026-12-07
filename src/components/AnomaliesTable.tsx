@@ -57,7 +57,7 @@ const triageLabels = {
 
 const triageColors = {
   confirmed: "green",
-  false_positive: "orange",
+  false_positive: "red",
   under_scrutiny: "blue",
   unreviewed: "gray",
 } as const satisfies Record<TriageStatus, string>;

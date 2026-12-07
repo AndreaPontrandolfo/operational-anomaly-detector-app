@@ -16,10 +16,16 @@ describe("getWorkspaceBreadcrumbItems", () => {
     ).toStrictEqual([{ label: "Home", to: "/" }, { label: "History" }]);
   });
 
+  test("starts the settings page at home", () => {
+    expect(
+      getWorkspaceBreadcrumbItems({ routeId: "/settings", runId: undefined }),
+    ).toStrictEqual([{ label: "Home", to: "/" }, { label: "Settings" }]);
+  });
+
   test("links a run overview back through history", () => {
     expect(
       getWorkspaceBreadcrumbItems({
-        routeId: "/runs/$runId/",
+        routeId: "/runs/$runId",
         runId,
       }),
     ).toStrictEqual([
@@ -29,24 +35,10 @@ describe("getWorkspaceBreadcrumbItems", () => {
     ]);
   });
 
-  test("links rule thresholds back through the run overview", () => {
-    expect(
-      getWorkspaceBreadcrumbItems({
-        routeId: "/runs/$runId/thresholds",
-        runId,
-      }),
-    ).toStrictEqual([
-      { label: "Home", to: "/" },
-      { label: "History", to: "/history" },
-      { label: runId, to: `/runs/${runId}` },
-      { label: "Rule Thresholds" },
-    ]);
-  });
-
   test("returns null when a run route has no run id", () => {
     expect(
       getWorkspaceBreadcrumbItems({
-        routeId: "/runs/$runId/",
+        routeId: "/runs/$runId",
         runId: undefined,
       }),
     ).toBeNull();

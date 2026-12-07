@@ -35,7 +35,6 @@ export const ExportReportButton = ({
           aria-label="Export Report"
           leftSection={<IconDownload size={16} />}
           mb="lg"
-          size="compact-sm"
           variant="light"
         >
           Export Report

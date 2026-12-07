@@ -11,9 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HistoryRouteImport } from './routes/history'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
-import { Route as RunsRunIdIndexRouteImport } from './routes/runs.$runId.index'
-import { Route as RunsRunIdThresholdsRouteImport } from './routes/runs.$runId.thresholds'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -25,66 +24,49 @@ const HistoryRoute = HistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RunsRunIdRoute = RunsRunIdRouteImport.update({
   id: '/runs/$runId',
   path: '/runs/$runId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RunsRunIdIndexRoute = RunsRunIdIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => RunsRunIdRoute,
-} as any)
-const RunsRunIdThresholdsRoute = RunsRunIdThresholdsRouteImport.update({
-  id: '/thresholds',
-  path: '/thresholds',
-  getParentRoute: () => RunsRunIdRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/history': typeof HistoryRoute
-  '/runs/$runId': typeof RunsRunIdRouteWithChildren
-  '/runs/$runId/thresholds': typeof RunsRunIdThresholdsRoute
-  '/runs/$runId/': typeof RunsRunIdIndexRoute
+  '/settings': typeof SettingsRoute
+  '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/history': typeof HistoryRoute
-  '/runs/$runId/thresholds': typeof RunsRunIdThresholdsRoute
-  '/runs/$runId': typeof RunsRunIdIndexRoute
+  '/settings': typeof SettingsRoute
+  '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/history': typeof HistoryRoute
-  '/runs/$runId': typeof RunsRunIdRouteWithChildren
-  '/runs/$runId/thresholds': typeof RunsRunIdThresholdsRoute
-  '/runs/$runId/': typeof RunsRunIdIndexRoute
+  '/settings': typeof SettingsRoute
+  '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/history'
-    | '/runs/$runId'
-    | '/runs/$runId/thresholds'
-    | '/runs/$runId/'
+  fullPaths: '/' | '/history' | '/settings' | '/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/history' | '/runs/$runId/thresholds' | '/runs/$runId'
-  id:
-    | '__root__'
-    | '/'
-    | '/history'
-    | '/runs/$runId'
-    | '/runs/$runId/thresholds'
-    | '/runs/$runId/'
+  to: '/' | '/history' | '/settings' | '/runs/$runId'
+  id: '__root__' | '/' | '/history' | '/settings' | '/runs/$runId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HistoryRoute: typeof HistoryRoute
-  RunsRunIdRoute: typeof RunsRunIdRouteWithChildren
+  SettingsRoute: typeof SettingsRoute
+  RunsRunIdRoute: typeof RunsRunIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -103,6 +85,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/runs/$runId': {
       id: '/runs/$runId'
       path: '/runs/$runId'
@@ -110,41 +99,14 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsRunIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/runs/$runId/': {
-      id: '/runs/$runId/'
-      path: '/'
-      fullPath: '/runs/$runId/'
-      preLoaderRoute: typeof RunsRunIdIndexRouteImport
-      parentRoute: typeof RunsRunIdRoute
-    }
-    '/runs/$runId/thresholds': {
-      id: '/runs/$runId/thresholds'
-      path: '/thresholds'
-      fullPath: '/runs/$runId/thresholds'
-      preLoaderRoute: typeof RunsRunIdThresholdsRouteImport
-      parentRoute: typeof RunsRunIdRoute
-    }
   }
 }
-
-interface RunsRunIdRouteChildren {
-  RunsRunIdThresholdsRoute: typeof RunsRunIdThresholdsRoute
-  RunsRunIdIndexRoute: typeof RunsRunIdIndexRoute
-}
-
-const RunsRunIdRouteChildren: RunsRunIdRouteChildren = {
-  RunsRunIdThresholdsRoute: RunsRunIdThresholdsRoute,
-  RunsRunIdIndexRoute: RunsRunIdIndexRoute,
-}
-
-const RunsRunIdRouteWithChildren = RunsRunIdRoute._addFileChildren(
-  RunsRunIdRouteChildren,
-)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HistoryRoute: HistoryRoute,
-  RunsRunIdRoute: RunsRunIdRouteWithChildren,
+  SettingsRoute: SettingsRoute,
+  RunsRunIdRoute: RunsRunIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

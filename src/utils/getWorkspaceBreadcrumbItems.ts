@@ -30,21 +30,16 @@ export const getWorkspaceBreadcrumbItems = ({
     return [homeCrumb, { label: "History" }];
   }
 
+  if (routeId === "/settings") {
+    return [homeCrumb, { label: "Settings" }];
+  }
+
   if (runId === undefined) {
     return null;
   }
 
-  if (routeId === "/runs/$runId/") {
+  if (routeId === "/runs/$runId") {
     return [homeCrumb, historyCrumb, { label: runId }];
-  }
-
-  if (routeId === "/runs/$runId/thresholds") {
-    return [
-      homeCrumb,
-      historyCrumb,
-      { label: runId, to: `/runs/${encodeURIComponent(runId)}` },
-      { label: "Rule Thresholds" },
-    ];
   }
 
   return null;

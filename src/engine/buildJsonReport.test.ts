@@ -96,7 +96,6 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
           },
         ],
       },
-      stale: false,
     },
     thresholds: DEFAULT_THRESHOLDS,
     timelineBuckets: [

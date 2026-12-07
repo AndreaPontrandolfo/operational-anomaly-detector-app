@@ -92,7 +92,7 @@ const HistoryRoutePage = (): ReactElement => {
           </Title>
           <Text c="dimmed" size="sm">
             Saved analyses from uploads and samples. Open a run to review
-            anomalies, synthesis, and thresholds.
+            anomalies, synthesis, and triage.
           </Text>
         </Stack>
 

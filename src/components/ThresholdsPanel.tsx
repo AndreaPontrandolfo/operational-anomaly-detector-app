@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
 import {
   Alert,
-  Badge,
   Button,
   Group,
   NumberInput,
@@ -11,17 +10,20 @@ import {
   Text,
   Title,
 } from "@mantine/core";
-import { IconInfoCircle, IconRefresh, IconRestore } from "@tabler/icons-react";
+import {
+  IconDeviceFloppy,
+  IconInfoCircle,
+  IconRestore,
+} from "@tabler/icons-react";
 import type { RuleId, RuleThresholds } from "@/engine/schemas";
 
 interface ThresholdsPanelProps {
-  activeRunName: string | null;
   busy: boolean;
   onResetDefaults: () => void;
-  onRerun: () => void;
+  onSave: () => void;
   onThresholdsChange: (thresholds: RuleThresholds) => void;
-  rerunLoading: boolean;
-  savedThresholds: RuleThresholds | null;
+  saveLoading: boolean;
+  savedThresholds: RuleThresholds;
   thresholds: RuleThresholds;
 }
 
@@ -114,51 +116,37 @@ const allThresholdKeys: readonly (keyof RuleThresholds)[] = ruleGroups.flatMap(
 
 const thresholdsDiffer = (
   draft: RuleThresholds,
-  saved: RuleThresholds | null,
+  saved: RuleThresholds,
 ): boolean => {
-  if (saved === null) {
-    return false;
-  }
-
   return allThresholdKeys.some((key) => draft[key] !== saved[key]);
 };
 
 export const ThresholdsPanel = ({
-  activeRunName,
   busy,
   onResetDefaults,
-  onRerun,
+  onSave,
   onThresholdsChange,
-  rerunLoading,
+  saveLoading,
   savedThresholds,
   thresholds,
 }: ThresholdsPanelProps): ReactElement => {
-  const isLocked = savedThresholds === null || busy;
   const hasUnsavedChanges = thresholdsDiffer(thresholds, savedThresholds);
 
   return (
     <Stack gap="lg">
       <Group align="flex-start" justify="space-between" wrap="wrap">
         <Stack gap={4}>
-          <Group gap="xs">
-            <Title order={2} size="h3">
-              Rule Thresholds
-            </Title>
-            {activeRunName === null ? null : (
-              <Badge color="gray" variant="light">
-                {activeRunName}
-              </Badge>
-            )}
-          </Group>
+          <Title order={2} size="h3">
+            Settings
+          </Title>
           <Text c="dimmed" size="sm">
-            Tune deterministic detection rules and re-run them against the
-            stored CSV. Matching operator triage decisions are preserved by
-            anomaly fingerprint.
+            These detection rules apply to every future CSV upload and sample
+            analysis. Saved runs keep the snapshot they were created with.
           </Text>
         </Stack>
         <Group gap="xs">
           <Button
-            disabled={isLocked}
+            disabled={busy}
             leftSection={<IconRestore size={16} />}
             variant="default"
             onClick={onResetDefaults}
@@ -166,27 +154,15 @@ export const ThresholdsPanel = ({
             Reset Defaults
           </Button>
           <Button
-            disabled={savedThresholds === null || (busy && !rerunLoading)}
-            leftSection={<IconRefresh size={16} />}
-            loading={rerunLoading}
-            onClick={onRerun}
+            disabled={busy && !saveLoading}
+            leftSection={<IconDeviceFloppy size={16} />}
+            loading={saveLoading}
+            onClick={onSave}
           >
-            Re-run Rules
+            Save Settings
           </Button>
         </Group>
       </Group>
-
-      {savedThresholds === null ? (
-        <Alert
-          color="blue"
-          icon={<IconInfoCircle size={18} />}
-          title="No active run"
-          variant="light"
-        >
-          Start a new analysis or select a saved run from Recent Runs to edit
-          rule thresholds.
-        </Alert>
-      ) : null}
 
       {hasUnsavedChanges ? (
         <Alert
@@ -194,9 +170,8 @@ export const ThresholdsPanel = ({
           icon={<IconInfoCircle size={18} />}
           variant="light"
         >
-          You have unsaved threshold changes. Click Re-run Rules to recompute
-          anomalies (existing AI synthesis will be marked stale until
-          regenerated).
+          You have unsaved threshold changes. Click Save Settings before the
+          next analysis.
         </Alert>
       ) : null}
 
@@ -221,7 +196,7 @@ export const ThresholdsPanel = ({
                       allowNegative={false}
                       clampBehavior="blur"
                       decimalScale={field.integer ? 0 : 2}
-                      disabled={isLocked}
+                      disabled={busy}
                       label={field.label}
                       min={0}
                       step={field.key === "madMultiplier" ? 0.1 : 1}

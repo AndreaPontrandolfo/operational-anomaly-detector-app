@@ -1,18 +1,18 @@
 import type { ReactElement } from "react";
 import { createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
-import { RunWorkspaceScope } from "@/components/RunWorkspaceScope";
+import { RunDetail } from "@/components/RunDetail";
 import { getRunFn } from "@/server/functions/getRunFn";
 
-const runLayoutRouteApi = getRouteApi("/runs/$runId");
+const runRouteApi = getRouteApi("/runs/$runId");
 
-const RunLayoutRoute = (): ReactElement => {
-  const initialRun = runLayoutRouteApi.useLoaderData();
+const RunRoute = (): ReactElement => {
+  const initialRun = runRouteApi.useLoaderData();
 
-  return <RunWorkspaceScope key={initialRun.id} initialRun={initialRun} />;
+  return <RunDetail key={initialRun.id} initialRun={initialRun} />;
 };
 
 export const Route = createFileRoute("/runs/$runId")({
-  component: RunLayoutRoute,
+  component: RunRoute,
   loader: async ({ params }) => {
     const run = await getRunFn({ data: { runId: params.runId } });
 

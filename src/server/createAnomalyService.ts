@@ -2,20 +2,16 @@ import { randomUUID } from "node:crypto";
 import { computeTimelineBuckets } from "@/engine/computeTimelineBuckets";
 import { detectAnomalies } from "@/engine/detectAnomalies";
 import { parseTransactionsCsv } from "@/engine/parseTransactionsCsv";
-import { preserveTriageAcrossRerun } from "@/engine/preserveTriageAcrossRerun";
-import { runHallucinationSimulation } from "@/engine/runHallucinationSimulation";
 import {
   type AnalysisRun,
   AnalysisRunSchema,
-  DEFAULT_THRESHOLDS,
-  type HallucinationSimulationResult,
   type RuleThresholds,
   type RunSummary,
   type TriageStatus,
 } from "@/engine/schemas";
-import type { SynthesisContext } from "@/engine/verifySynthesis";
 import type { SynthesisProvider } from "./createGeminiSynthesisProvider";
 import type { RunStore } from "./createRunStore";
+import type { SettingsStore } from "./createSettingsStore";
 import type { ServerEnv } from "./getServerEnv";
 import { loadSampleCsv } from "./loadSampleCsv";
 import { runSynthesisPipeline } from "./runSynthesisPipeline";
@@ -37,11 +33,6 @@ interface AnalyzeCsvInput {
   fileName: string;
 }
 
-interface RerunThresholdsInput {
-  runId: string;
-  thresholds: RuleThresholds;
-}
-
 interface UpdateTriageInput {
   anomalyId: string;
   note: string;
@@ -55,17 +46,15 @@ export interface AnomalyService {
   deleteRun: (runId: string) => Promise<boolean>;
   getBootstrap: () => Promise<AppBootstrap>;
   getRun: (runId: string) => Promise<AnalysisRun | null>;
-  regenerateSynthesis: (runId: string) => Promise<AnalysisRun>;
-  rerunThresholds: (input: RerunThresholdsInput) => Promise<AnalysisRun>;
-  simulateHallucination: (
-    runId: string,
-  ) => Promise<HallucinationSimulationResult>;
+  getSettings: () => Promise<RuleThresholds>;
+  updateSettings: (thresholds: RuleThresholds) => Promise<RuleThresholds>;
   updateTriage: (input: UpdateTriageInput) => Promise<AnalysisRun>;
 }
 
 interface AnomalyServiceDependencies {
   env: ServerEnv;
   provider: SynthesisProvider | null;
+  settingsStore: SettingsStore;
   store: RunStore;
 }
 
@@ -77,15 +66,6 @@ interface CreateRunInput {
 }
 
 const timestamp = (): string => new Date().toISOString();
-
-const toSynthesisContext = (run: AnalysisRun): SynthesisContext => {
-  return {
-    anomalies: run.anomalies,
-    dataQuality: run.dataQuality,
-    runName: run.name,
-    thresholds: run.thresholds,
-  };
-};
 
 const saveValidated = async (
   store: RunStore,
@@ -116,7 +96,8 @@ const createRunFromCsv = async (
   input: CreateRunInput,
 ): Promise<AnalysisRun> => {
   const parsed = parseTransactionsCsv(input.csvText);
-  const anomalies = detectAnomalies(parsed.transactions, DEFAULT_THRESHOLDS);
+  const thresholds = await deps.settingsStore.getThresholds();
+  const anomalies = detectAnomalies(parsed.transactions, thresholds);
   const timelineBuckets = computeTimelineBuckets(
     parsed.transactions,
     anomalies,
@@ -127,7 +108,7 @@ const createRunFromCsv = async (
       anomalies,
       dataQuality: parsed.dataQuality,
       runName: input.name,
-      thresholds: DEFAULT_THRESHOLDS,
+      thresholds,
     },
     forceDemo: deps.env.demoMode === "true",
     provider: deps.provider,
@@ -141,7 +122,7 @@ const createRunFromCsv = async (
     rawCsv: input.csvText,
     source: input.source,
     synthesis,
-    thresholds: DEFAULT_THRESHOLDS,
+    thresholds,
     timelineBuckets,
     triage: {},
     updatedAt: createdAt,
@@ -207,31 +188,17 @@ const getRun = async (
   return deps.store.getRun(runId);
 };
 
-const rerunThresholds = async (
+const getSettings = async (
   deps: AnomalyServiceDependencies,
-  input: RerunThresholdsInput,
-): Promise<AnalysisRun> => {
-  const run = await requireRun(deps.store, input.runId);
-  const parsed = parseTransactionsCsv(run.rawCsv);
-  const anomalies = detectAnomalies(parsed.transactions, input.thresholds);
-  const timelineBuckets = computeTimelineBuckets(
-    parsed.transactions,
-    anomalies,
-  );
+): Promise<RuleThresholds> => {
+  return deps.settingsStore.getThresholds();
+};
 
-  return saveValidated(deps.store, {
-    ...run,
-    anomalies,
-    dataQuality: parsed.dataQuality,
-    synthesis: {
-      ...run.synthesis,
-      stale: true,
-    },
-    thresholds: input.thresholds,
-    timelineBuckets,
-    triage: preserveTriageAcrossRerun(run.triage, run.anomalies, anomalies),
-    updatedAt: timestamp(),
-  });
+const updateSettings = async (
+  deps: AnomalyServiceDependencies,
+  thresholds: RuleThresholds,
+): Promise<RuleThresholds> => {
+  return deps.settingsStore.saveThresholds(thresholds);
 };
 
 const updateTriage = async (
@@ -263,36 +230,6 @@ const updateTriage = async (
   });
 };
 
-const regenerateSynthesis = async (
-  deps: AnomalyServiceDependencies,
-  runId: string,
-): Promise<AnalysisRun> => {
-  const run = await requireRun(deps.store, runId);
-  const synthesis = await runSynthesisPipeline({
-    context: toSynthesisContext(run),
-    forceDemo: deps.env.demoMode === "true",
-    provider: deps.provider,
-  });
-
-  return saveValidated(deps.store, {
-    ...run,
-    synthesis: {
-      ...synthesis,
-      stale: false,
-    },
-    updatedAt: timestamp(),
-  });
-};
-
-const simulateHallucination = async (
-  deps: AnomalyServiceDependencies,
-  runId: string,
-): Promise<HallucinationSimulationResult> => {
-  const run = await requireRun(deps.store, runId);
-
-  return runHallucinationSimulation(toSynthesisContext(run));
-};
-
 const deleteRun = async (
   deps: AnomalyServiceDependencies,
   runId: string,
@@ -309,9 +246,8 @@ export const createAnomalyService = (
     deleteRun: async (runId) => deleteRun(deps, runId),
     getBootstrap: async () => getBootstrap(deps),
     getRun: async (runId) => getRun(deps, runId),
-    regenerateSynthesis: async (runId) => regenerateSynthesis(deps, runId),
-    rerunThresholds: async (input) => rerunThresholds(deps, input),
-    simulateHallucination: async (runId) => simulateHallucination(deps, runId),
+    getSettings: async () => getSettings(deps),
+    updateSettings: async (thresholds) => updateSettings(deps, thresholds),
     updateTriage: async (input) => updateTriage(deps, input),
   };
 };

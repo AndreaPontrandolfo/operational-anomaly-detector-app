@@ -7,6 +7,7 @@ import {
   type SynthesisProvider,
 } from "./createGeminiSynthesisProvider";
 import { createRunStore } from "./createRunStore";
+import { createSettingsStore } from "./createSettingsStore";
 import { getServerEnv, type ServerEnv } from "./getServerEnv";
 
 let singleton: AnomalyService | undefined;
@@ -33,6 +34,7 @@ export const getDefaultAnomalyService = (): AnomalyService => {
     singleton = createAnomalyService({
       env,
       provider: createProvider(env),
+      settingsStore: createSettingsStore(),
       store: createRunStore(),
     });
   }

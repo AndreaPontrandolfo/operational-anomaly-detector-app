@@ -67,7 +67,6 @@ describe("runSynthesisPipeline", () => {
     });
 
     expect(calls).toBe(0);
-    expect(forced.stale).toBeFalsy();
     expect(forced.content).toStrictEqual(expectedContent);
     expect(forced.audit).toMatchObject({
       attempts: 1,

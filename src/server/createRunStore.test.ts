@@ -85,7 +85,6 @@ const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
           },
         ],
       },
-      stale: false,
     },
     thresholds: DEFAULT_THRESHOLDS,
     timelineBuckets: [],

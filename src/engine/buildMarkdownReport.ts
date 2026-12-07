@@ -142,17 +142,10 @@ const dataQualitySection = (dataQuality: DataQualityReport): string => {
 
 const measuredFactsSection = (run: AnalysisRun): string => {
   const { measured_facts: facts } = run.synthesis.content;
-  const heading = run.synthesis.stale
-    ? "## Measured Facts (Stale — regenerate required)"
-    : "## Measured Facts (Verified)";
-  const warning = run.synthesis.stale
-    ? ["Rule thresholds changed after synthesis generation.", ""]
-    : [];
 
   return joinLines([
-    heading,
+    "## Measured Facts (Verified)",
     "",
-    ...warning,
     ...(facts.length === 0
       ? ["- None recorded."]
       : facts.map((fact) => `- ${fact.statement}`)),
@@ -228,7 +221,7 @@ const anomaliesSection = (run: AnalysisRun): string => {
 };
 
 const auditSection = (run: AnalysisRun): string => {
-  const { audit, stale: isStale } = run.synthesis;
+  const { audit } = run.synthesis;
   const lines = [
     "## Verifier Audit",
     "",
@@ -250,10 +243,7 @@ const auditSection = (run: AnalysisRun): string => {
     lines.push(`- **Fallback reason:** ${audit.fallbackReason}`);
   }
 
-  lines.push(
-    `- **Synthesis stale:** ${formatYesNo(isStale)}`,
-    "- **Violations caught:**",
-  );
+  lines.push("- **Violations caught:**");
 
   if (audit.violationsCaught.length === 0) {
     lines.push("  - None.");

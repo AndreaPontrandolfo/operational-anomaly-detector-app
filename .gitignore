@@ -12,6 +12,7 @@ coverage/
 
 # Local runtime data & secrets
 data/runs/
+data/settings.json
 .env
 .env.*
 !.env.example

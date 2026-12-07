@@ -202,24 +202,13 @@ const synthesisAuditSchema = z.strictObject({
 
 type SynthesisAudit = z.output<typeof synthesisAuditSchema>;
 
-const synthesisRecordSchema = z.strictObject({
+// Loose object so older local runs that still store `stale` keep parsing.
+const synthesisRecordSchema = z.object({
   audit: synthesisAuditSchema,
   content: synthesisContentSchema,
-  stale: z.boolean(),
 });
 
 type SynthesisRecord = z.output<typeof synthesisRecordSchema>;
-
-const hallucinationSimulationResultSchema = z.strictObject({
-  caughtViolations: z.array(verificationViolationSchema),
-  fallbackContent: synthesisContentSchema,
-  fallbackVerified: z.boolean(),
-  simulatedPayload: z.json(),
-});
-
-type HallucinationSimulationResult = z.output<
-  typeof hallucinationSimulationResultSchema
->;
 
 const timelineBucketSchema = z.strictObject({
   anomalousEvents: z.int().nonnegative(),
@@ -289,7 +278,6 @@ export {
   dataQualityReportSchema as DataQualityReportSchema,
   defaultThresholds as DEFAULT_THRESHOLDS,
   evidenceRowSchema as EvidenceRowSchema,
-  hallucinationSimulationResultSchema as HallucinationSimulationResultSchema,
   hypothesisSchema as HypothesisSchema,
   measuredFactSchema as MeasuredFactSchema,
   parsedTransactionSchema as ParsedTransactionSchema,
@@ -315,7 +303,6 @@ export type {
   Anomaly,
   DataQualityReport,
   EvidenceRow,
-  HallucinationSimulationResult,
   Hypothesis,
   MeasuredFact,
   ParsedTransaction,

@@ -148,7 +148,6 @@ const buildRun = (
           },
         ],
       },
-      stale: triage === "labeled",
     },
     thresholds: DEFAULT_THRESHOLDS,
     timelineBuckets: [
@@ -232,13 +231,7 @@ describe("buildMarkdownReport", () => {
     );
     expect(markdown).toContain("- Line 9: missing timestamp");
     expect(markdown).toContain("- Line 10: invalid status");
-    expect(markdown).toContain(
-      "## Measured Facts (Stale — regenerate required)",
-    );
-    expect(markdown).toContain(
-      "Rule thresholds changed after synthesis generation.",
-    );
-    expect(markdown).not.toContain("## Measured Facts (Verified)");
+    expect(markdown).toContain("## Measured Facts (Verified)");
     expect(markdown).toContain(
       "ANM-001 measured 2 events on rows 14 and 15 | currency USD.",
     );
@@ -273,7 +266,6 @@ describe("buildMarkdownReport", () => {
     expect(markdown).toContain(
       "**Fallback reason:** Verifier rejected the drafted synthesis.",
     );
-    expect(markdown).toContain("**Synthesis stale:** yes");
     expect(markdown).toContain(
       "- UNKNOWN_ANOMALY_ID (measured_facts[0].anomaly_ids): Cited ANM-999, which is not in this run.",
     );
@@ -294,14 +286,7 @@ describe("buildMarkdownReport", () => {
     expect(markdown).toContain(
       "| ANM-002 | REPEATED_FAILURES | medium | ACC-1008 | 22 | unreviewed |  |",
     );
-    expect(markdown).toContain("**Synthesis stale:** no");
     expect(markdown).toContain("## Measured Facts (Verified)");
-    expect(markdown).not.toContain(
-      "## Measured Facts (Stale — regenerate required)",
-    );
-    expect(markdown).not.toContain(
-      "Rule thresholds changed after synthesis generation.",
-    );
     expect(markdown).not.toContain("**Model:**");
     expect(markdown).not.toContain("**Fallback reason:**");
     expect(markdown).not.toContain("undefined");

@@ -55,7 +55,6 @@ const buildRecord = (input: SynthesisRecordInput): SynthesisRecord => {
   return SynthesisRecordSchema.parse({
     audit,
     content: input.content,
-    stale: false,
   });
 };
 

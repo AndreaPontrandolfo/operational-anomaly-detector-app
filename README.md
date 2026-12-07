@@ -1,159 +1,144 @@
 # Operational Anomaly Assistant
 
-Trial #5 (_Assistente AI per analisi di anomalie operative_) is a single-package TypeScript app for reviewing payment and operational transaction CSVs. Detection is deterministic and runs first. Gemini synthesis runs second, and only after a deterministic verifier accepts the structured output.
+Trial #5 (_Assistente AI per analisi di anomalie operative_) is a TypeScript application for analyzing payment and operational transaction CSVs. Deterministic validation and rule detection run first; Gemini synthesis runs second and is gated by a deterministic post-verifier.
 
-The app runs end to end with no API key. Missing `GEMINI_API_KEY` selects Demo Mode, which uses the same JSON schema as Gemini and a deterministic narrative generator.
+The app runs end to end with no API key. When `GEMINI_API_KEY` is absent or empty, it runs in reproducible offline **Demo Mode**, using the exact same JSON schema and verifier pipeline.
 
 ## Quick start
 
-Requires Node.js 22+ (`engines.node` is `>=22.23.1`) and pnpm 12+ (`packageManager` is `pnpm@12.11.2`).
+Requires Node.js 22+ (`>=22.23.1`) and pnpm 12+ (`pnpm@12.11.2`, configured to auto-manage Node via `pnpm-workspace.yaml`).
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-`pnpm dev` starts the TanStack Start SPA (Vite 8, Nitro) immediately. With an empty or absent `GEMINI_API_KEY`, the server never calls Gemini. Analysis runs use Demo Mode.
+`pnpm dev` starts the TanStack Start SPA (Vite 8 + Nitro) on `http://localhost:3000`. With no `GEMINI_API_KEY`, runs use Demo Mode automatically.
 
-Optional live Gemini configuration:
+### Optional live Gemini setup
 
 ```bash
 cp .env.example .env
 ```
 
-`.env.example` documents:
+Set `GEMINI_API_KEY` in `.env` and restart `pnpm dev`. Both `pnpm dev` (via Node 22's built-in `process.loadEnvFile()`) and `pnpm start` load `.env` automatically. `.env` and `data/*.db*` are gitignored.
 
-| Variable         | Meaning                                                                                                                                                               |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GEMINI_API_KEY` | Leave empty for Demo Mode. When set, and `DEMO_MODE` is `auto`, synthesis uses Gemini. The key stays on the Node server.                                              |
-| `GEMINI_MODEL`   | Default `gemini-2.5-flash`.                                                                                                                                           |
-| `DEMO_MODE`      | `auto` uses Gemini when `GEMINI_API_KEY` is set and Demo Mode otherwise. `true` forces Demo Mode even when a key is configured. Any other value fails env validation. |
+| Variable         | Meaning                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GEMINI_API_KEY` | Leave empty for Demo Mode. When set with `DEMO_MODE=auto`, synthesis uses Gemini. Stays server-side only.    |
+| `GEMINI_MODEL`   | Default `gemini-2.5-flash`.                                                                                  |
+| `DEMO_MODE`      | `auto` (Gemini if key is set, else Demo Mode) or `true` (force Demo Mode). Any other value fails validation. |
 
-Production:
+### Production build
 
 ```bash
 pnpm build && pnpm start
 ```
 
-`pnpm start` runs `node --env-file-if-exists=.env .output/server/index.mjs` (Node >= 22.23.1). `.env` and `data/*.db*` are gitignored. Copy `.env.example` rather than committing secrets.
+## 2-minute demo walkthrough
 
-## Bundled sample datasets
+1. Start the app (`pnpm dev`) and open `http://localhost:3000`. On an empty database, **Overview** shows an empty state with a link to **New Analysis**.
+2. Go to **New Analysis** (`/new-analysis`) and run **Corrupted Feed** (built-in sample).
+3. On the run page (`/runs/<runId>`):
+   - Check **Summary** and **Rule Thresholds Used** (right-side drawer showing the immutable threshold snapshot for that run).
+   - Compare **Verified Facts** (grounded counts and rule rollups) against **AI Synthesis** (unverified hypotheses, suggested checks, **Data Limitations**, and **Verification Audit**).
+   - Inspect the **Malformed Rows** table (filter by reason code or search) and the **Anomalies** table.
+4. Click any anomaly row (or any `ANM-xxx` badge) to open its detail page (`/runs/<runId>/anomalies/<anomalyId>`). Review **Evidence Rows**, change **Human Triage** (`Confirmed`, `False positive`, or `Under scrutiny`), and click **Save Triage**.
+5. Return to the run or **Overview** (`/`) to see the live **False-Positive Rate** update, or export the run as **Markdown** or **JSON** from **Export Report** / **History**.
+6. Optionally upload `samples/heavy_anomalies.csv` (232 rows, 45 anomalies across all 4 rules) or adjust workspace defaults in **Settings** (`/settings`) before running a new analysis.
 
-Three synthetic CSVs live in `samples/`. They contain no real PII. Load them by id through `analyzeSample` (`clean_baseline`, `incident_burst`, `corrupted_feed`). Canonical columns are `event_id,timestamp,account_id,type,amount,currency,status,country`.
+## Sample datasets
 
-| File                         | Rows | What it proves                                                                                                                                                                                                           |
-| ---------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `samples/clean_baseline.csv` | 80   | Normal multi-account traffic. Default thresholds produce 0 anomalies.                                                                                                                                                    |
-| `samples/incident_burst.csv` | 115  | One incident that triggers `DUPLICATE_TRANSACTION`, `ABNORMAL_TRANSACTION`, `TOO_MANY_EVENTS`, and `REPEATED_FAILURES`.                                                                                                  |
-| `samples/corrupted_feed.csv` | 61   | Valid rows and real anomalies mixed with malformed timestamps, bad amounts, missing `account_id`, invalid statuses, and wrong column counts. Bad rows are recorded as malformed and still surface in `data_limitations`. |
+Four synthetic CSVs live in `samples/` with zero real PII. Canonical headers are `event_id,timestamp,account_id,type,amount,currency,status,country`.
+
+| File                          | Rows | Purpose                                                                                                                                                            |
+| ----------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `samples/clean_baseline.csv`  | 80   | Normal multi-account traffic. Default thresholds produce 0 anomalies and 0 malformed rows.                                                                         |
+| `samples/incident_burst.csv`  | 115  | Triggers all four rules (`DUPLICATE_TRANSACTION`, `ABNORMAL_TRANSACTION`, `TOO_MANY_EVENTS`, `REPEATED_FAILURES`).                                                 |
+| `samples/corrupted_feed.csv`  | 61   | Mixes valid transactions and real anomalies with 9 malformed rows (bad timestamps, negative/NaN amounts, missing IDs, invalid status/currency, column mismatches). |
+| `samples/heavy_anomalies.csv` | 232  | High-volume stress dataset with 45 anomalies across all 4 rules for testing grouping, filtering, and live LLM synthesis.                                           |
 
 Upload limits are 5 MB and 20,000 data rows (`CSV_LIMITS`).
 
 ## Architecture and trade-offs
 
-Each module exports one named function. Framework config files (`vite.config.ts`, `eslint.config.ts`) are the exception and use a default export. Pure-function tests sit next to the module (`<name>.test.ts`).
+Each source module exports a single named function (except Vite/ESLint config files). Pure unit tests sit next to their modules (`<name>.test.ts`).
 
-| Layer  | Path                             | Responsibility                                                                                                                                                                                                                                                                                                        |
-| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Engine | `src/engine/`                    | Framework-free parsing, the four rules, fingerprints, false-positive rate, chart buckets, synthesis verification, deterministic narrative, Markdown and JSON reports.                                                                                                                                                 |
-| Server | `src/server/`                    | Env validation, Gemini client, built-in `node:sqlite` store (`data/app.db` for runs and workspace settings), sample loader, synthesis pipeline, and thin `createServerFn` endpoints under `src/server/functions/`.                                                                                                    |
-| UI     | `src/components/`, `src/routes/` | Mantine 9 dashboard: `AppLayout`, `RunSidebar`, `SummaryStats`, `AnomalyCharts`, `DataQualityPanel`, `SynthesisPanel`, `AnomaliesTable`, `EvidenceDrawer`, plus `AppErrorBoundary`, `RootRenderErrorFallback`, and `RootDocument`. Page routes are not server-rendered (`tanstackStart({ spa: { enabled: true } })`). |
+| Layer  | Path                             | Responsibility                                                                                                                                                                                                                                                                          |
+| ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Engine | `src/engine/`                    | Framework-free CSV parsing, malformed-row validation, the 4 anomaly rules, false-positive rate, chart buckets, historic overview aggregation, synthesis post-verifier, deterministic synthesis, and Markdown/JSON report builders.                                                      |
+| Server | `src/server/`                    | Env loading, Gemini client (`@google/genai`), built-in `node:sqlite` persistence (`data/app.db` for runs and workspace settings), sample loader, synthesis retry/fallback pipeline, and Zod-validated TanStack Start `createServerFn` endpoints.                                        |
+| UI     | `src/components/`, `src/routes/` | Client-only Mantine 9 SPA (`tanstackStart({ spa: { enabled: true } })`): **Overview** (`/`), **New Analysis** (`/new-analysis`), **History** (`/history`), **Settings** (`/settings`), **Run Overview** (`/runs/$runId`), and **Anomaly Detail** (`/runs/$runId/anomalies/$anomalyId`). |
 
-Server functions cover bootstrap, CSV upload, sample load, settings read/write, triage update, historic overview, run fetch, and delete. `/` is the Overview dashboard. `/new-analysis` creates a run. `/settings` stores workspace thresholds in `data/app.db`. Each new analysis snapshots those thresholds onto the run. Saved runs are not re-run or re-synthesized. Reports are `buildMarkdownReport` and `buildJsonReport`. Overall false-positive rate is `false_positive / (confirmed + false_positive)`. Until at least one anomaly is `confirmed` or `false_positive`, `computeFalsePositiveRate` returns `null`: `buildJsonReport` keeps that `null`, and the UI (`SummaryStats`) and `buildMarkdownReport` render it as `N/A`. Triage statuses are `unreviewed`, `confirmed`, `false_positive`, and `under_scrutiny`.
+### Key design decisions
+
+- **Single Node runtime (TanStack Start SPA mode):** CSV parsing (`csv-parse/sync` with exact 1-based line numbers), detection rules, verification, and SQLite persistence all live in one Node process with no separate backend framework (`Hono`/`tsx`/`concurrently` avoided) and no duplicated client/server domain logic.
+- **Built-in `node:sqlite` (`data/app.db`):** Stores runs and workspace settings in a single WAL-mode SQLite file with zero native DB dependencies (and `:memory:` in tests).
+- **Immutable runs with threshold snapshots:** Workspace thresholds are managed in `/settings` and snapshotted onto each run at creation time. Saved runs are never mutated except for human triage updates.
+- **Raw CSV is not persisted:** Only parsed data-quality reports, detected anomalies (with capped evidence rows), synthesis, and triage are stored.
 
 ### Explicit assumptions
 
-- The domain is payment and operational transactions. Required headers are `event_id`, `timestamp`, `account_id`, `amount`, `currency`, and `status`. `type` and `country` are optional.
-- Headers are trimmed, lowercased, and matched through aliases: `tx_id` and `transaction_id` → `event_id`, `created_at` and `time` → `timestamp`, `customer_id` and `user_id` → `account_id`, `event_type` → `type`.
-- `csv-parse/sync` keeps the exact 1-based CSV line number. Invalid rows go to `dataQuality.malformedRows` and stay out of numeric thresholds.
-- Amounts are finite and `>= 0`. Currency is a 3-letter code. Status is `completed`, `failed`, `pending`, or `reversed`. Timestamps are ISO-8601.
-- The Gemini prompt sends structured anomaly summaries and identifiers (`accountId`, row numbers, event counts, measured values, and thresholds). Raw CSV rows and free-text fields (`type`, `country`, raw row values, titles, and summaries) never reach the model. `GEMINI_API_KEY` is never sent to the browser.
-- v1 is a single Node process with a local JSON store. There is no auth, no relational database, no streaming ingestion, and no learned anomaly model.
-
-### Approaches considered
-
-**Approach 1 — Pure `src/engine/` modules plus thin TanStack Start server functions (chosen).** CSV ingestion, the four detectors, fingerprinting, post-verification, deterministic fallback synthesis, and report generation live in framework-free modules. Node adapters and `createServerFn` entrypoints live in `src/server/`. The SPA calls those functions to create runs, save settings, and record triage. The payoff is one source of truth on Node (`csv-parse` line numbers, the rule engine, the verifier, and the disk store), no duplicated client and server logic, and Vitest tests that import `src/engine/` directly.
-
-**Approach 2 — Browser-side detection, server-only AI and persistence (not chosen).** Parsing and all four rules would run in the browser so a threshold slider could update with no round-trip. Server functions would handle Gemini, verification, and disk. That needs a browser CSV parser instead of Node `csv-parse`, splits the domain across two runtimes, and forces the server to re-run detection anyway if it is going to trust line numbers.
-
-**Approach 3 — Plain Vite SPA plus a standalone Hono API (not chosen).** A Vite + React + Mantine client would proxy to a separate Hono process (`node --watch` in development). Routes would be explicit REST, with two dev and build entrypoints and hand-maintained request types. TanStack Start in SPA mode keeps client-only rendering and removes that second process. Hono, `tsx`, `concurrently`, and Cloudflare/Wrangler are out of scope.
+- Required headers: `event_id`, `timestamp`, `account_id`, `amount`, `currency`, `status`. Optional: `type`, `country`.
+- Header aliases are normalized automatically (`tx_id`/`transaction_id` → `event_id`, `created_at`/`time` → `timestamp`, `customer_id`/`user_id` → `account_id`, `event_type` → `type`).
+- Invalid rows go to `dataQuality.malformedRows` with exact 1-based line numbers and reason codes, and are excluded from all numeric calculations.
+- Amounts must be finite and `>= 0`; currencies are 3-letter codes; statuses are `completed`, `failed`, `pending`, or `reversed`; timestamps are ISO-8601.
+- Triage statuses are `unreviewed`, `confirmed`, `false_positive`, and `under_scrutiny`. False-positive rate is `false_positive / (confirmed + false_positive)`, rendered as `N/A` (`null` in JSON) until at least one anomaly is `confirmed` or `false_positive`.
 
 ## Detection rules
 
-Defaults live in `DEFAULT_THRESHOLDS` (`src/engine/schemas.ts`). `ABNORMAL_TRANSACTION` uses `median + madMultiplier * 1.4826 * MAD` (`MAD_CONSISTENCY_FACTOR` is `1.4826`).
+Defaults live in `DEFAULT_THRESHOLDS` (`src/engine/schemas.ts`). `ABNORMAL_TRANSACTION` uses `median + madMultiplier * 1.4826 * MAD`.
 
-| Rule                    | Meaning                                                                                        | Defaults                                                             | Guards                                                                                                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DUPLICATE_TRANSACTION` | Repeated `event_id`, or the same `account_id`, `amount`, and `currency` inside a short window. | `duplicateWindowSeconds = 60`                                        | Exact id duplicates collapse into one anomaly that lists every line. Near-duplicates require the same account, exact amount, and same currency inside the window.                                    |
-| `ABNORMAL_TRANSACTION`  | Amount above a hard cap, or above the per-currency MAD bound.                                  | `abnormalHardCap = 10000`, `madMultiplier = 5`, `minSampleSize = 10` | Statistics are per currency. The MAD check is skipped when that currency has fewer than `minSampleSize` valid rows or `MAD === 0`, so the hard cap is the only check. Amounts are not FX-normalized. |
-| `TOO_MANY_EVENTS`       | One account emits too many events in a rolling window.                                         | `maxEventsInWindow = 5`, `eventWindowMinutes = 10`                   | Overlapping windows for the same account merge into one burst.                                                                                                                                       |
-| `REPEATED_FAILURES`     | One account records repeated `failed` transactions in a rolling window.                        | `minFailuresInWindow = 3`, `failureWindowMinutes = 15`               | A single failure is ignored. Overlapping bursts merge. Metadata records whether a `completed` transaction followed inside the window.                                                                |
-
-Each anomaly carries `id` (`ANM-001`, …), a deterministic `fingerprint`, `rule`, `severity` (`low` \| `medium` \| `high`), measured and threshold values, 1-based `rowNumbers`, and up to 20 `evidenceRows`.
+| Rule                    | Trigger                                                                                  | Defaults                                                             | Guards                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `DUPLICATE_TRANSACTION` | Repeated `event_id`, or same `account_id` + `amount` + `currency` within a short window. | `duplicateWindowSeconds = 60`                                        | Exact ID duplicates collapse into one anomaly listing every CSV line.                                                           |
+| `ABNORMAL_TRANSACTION`  | Amount above hard cap or above per-currency MAD bound.                                   | `abnormalHardCap = 10000`, `madMultiplier = 5`, `minSampleSize = 10` | Per-currency stats; MAD skipped when valid sample `< minSampleSize` or `MAD === 0` (hard cap still applies). Not FX-normalized. |
+| `TOO_MANY_EVENTS`       | Single account exceeds event limit in a rolling window.                                  | `maxEventsInWindow = 5`, `eventWindowMinutes = 10`                   | Overlapping windows merge into one burst.                                                                                       |
+| `REPEATED_FAILURES`     | Single account records repeated `failed` transactions in a rolling window.               | `minFailuresInWindow = 3`, `failureWindowMinutes = 15`               | Isolated failures ignored; overlapping bursts merge; tracks whether a `completed` event followed.                               |
 
 ## AI reliability and anti-hallucination controls
 
-The provider receives structured JSON only: run name, active thresholds, data-quality counts (`totalRows`, `validRows`, `malformedCount`, `issueCountsByReason`), and at most 50 anomaly summaries ranked by severity. Each anomaly item is `{ id, rule, severity, measuredValue, thresholdValue, unit, accountId, rowNumbers, eventCount, timestampStart, timestampEnd }`. Raw CSV rows, malformed row bodies, and free-text fields (`type`, `country`, raw row values, `title`, `summary`, `metadata`, and `eventIds`) never reach the model.
-
-Gemini (`createGeminiSynthesisProvider`) calls `@google/genai` with `temperature: 0.2`, `responseMimeType: "application/json"`, a response schema, and a 15-second timeout. Output is parsed with Zod into:
-
-```ts
-{
-  measured_facts: Array<{ statement: string; anomaly_ids: string[] }>;
-  hypotheses: Array<{
-    hypothesis: string;
-    related_anomaly_ids: string[];
-    suggested_check: string;
-  }>;
-  data_limitations: string[];
-}
-```
-
-`verifySynthesis` runs on Gemini output and Demo Mode output:
-
-1. **ID grounding.** Every cited anomaly id in `measured_facts` and `hypotheses` must exist on the run. When the run has anomalies, each measured fact must cite at least one valid id.
-2. **Numeric grounding.** Numbers, percentages, and amounts in `measured_facts` must match the computed allowlist (row counts, anomaly totals, per-rule counts, each anomaly’s `measuredValue` and `thresholdValue`, row numbers, and rounded variants). Tolerance is `0.01`.
-3. **Fact versus hypothesis.** Causal or speculative wording inside `measured_facts` is rejected (`caused by`, `due to`, `because`, `fraud`, `attack`, `bug`, `likely`, `probably`, `suggests`, and the related phrases in `verifySynthesis`). Those claims belong in `hypotheses`.
-4. **Data-quality honesty.** The Gemini prompt asks the model, when `malformedCount > 0`, to mention the excluded rows in `data_limitations`. `verifySynthesis` does not check that wording. It only rejects an empty `data_limitations` array in that case (`MISSING_DATA_LIMITATION`).
-
-Violation codes are `UNKNOWN_ANOMALY_ID`, `MISSING_ANOMALY_CITATION`, `UNGROUNDED_NUMBER`, `CAUSAL_LANGUAGE_IN_FACT`, `MISSING_DATA_LIMITATION`, and `INVALID_RESPONSE_FORMAT`.
-
-`runSynthesisPipeline` retries once when Gemini returns invalid JSON or a schema mismatch (`SynthesisFormatError`, recorded as `INVALID_RESPONSE_FORMAT`) or when `verifySynthesis` rejects the payload. That retry includes the caught violations. If the second attempt still fails verification, or errors, the pipeline stores `generateDeterministicSynthesis` with `attempts: 2`. A timeout, network failure, or API/rate-limit error on the first call is not retried: fallback is immediate with `attempts: 1`. The audit record stores `provider`, `mode` (`gemini` \| `demo` \| `fallback`), `attempts`, `verifierPassed`, `violationsCaught`, and `fallbackReason`.
+1. **Minimal structured input:** Gemini receives only structured JSON (`runName`, `thresholds`, data-quality counts/reason totals, and up to 50 severity-ranked anomaly summaries). Raw CSV text, malformed row bodies, and free-text fields (`type`, `country`, raw values) never reach the model.
+2. **Schema-constrained output:** `@google/genai` is called with `temperature: 0.2`, `responseMimeType: "application/json"`, a response schema, and a 15-second timeout, then validated with Zod (`SynthesisContentSchema`) into `measured_facts`, `hypotheses`, and `data_limitations`.
+3. **Deterministic post-verifier (`verifySynthesis`):**
+   - **ID grounding:** Every cited `ANM-xxx` ID must exist in the run. When anomalies exist, anomaly facts must cite at least one valid ID (grounded malformed-row summary facts may use `anomaly_ids: []`).
+   - **Numeric grounding:** Every number in `measured_facts` must match the run's computed numeric allowlist (tolerance `0.01`).
+   - **Fact vs. hypothesis separation:** Rejects causal/speculative language (`caused by`, `due to`, `because`, `fraud`, `attack`, `bug`, `likely`, `probably`, `suggests`, etc.) inside `measured_facts`.
+   - **Data-quality honesty:** Rejects an empty `data_limitations` array when `malformedCount > 0`.
+4. **Retry and automatic fallback (`runSynthesisPipeline`):** On invalid JSON, schema mismatch, or verifier rejection, Gemini is retried **once** with the exact violation list appended. If the retry fails — or on timeout/network/API error — the pipeline falls back automatically to `generateDeterministicSynthesis` and records the full audit trail (`provider`, `mode`, `model`, `attempts`, `verifierPassed`, `violationsCaught`, `fallbackReason`).
 
 ## Testing and quality gates
 
-v1 tests are colocated pure functions. There are no React or UI unit tests and no integration tests. Playwright end-to-end tests are planned next. Gates run offline with no API key and no network:
+All checks run offline with no API key or network:
 
 ```bash
-pnpm test
-pnpm typecheck
-pnpm lint
-pnpm sheriff
-pnpm format:check
+pnpm merge-checks
 ```
 
-| Script              | What it enforces                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`         | Vitest (`vitest run`). Parsing (line numbers, BOM/CRLF, aliases, malformed rows, size limits), all four rules, the three sample CSVs, fingerprints, false-positive rate and chart buckets, verifier and fallback, Markdown and JSON reports, env parsing, synthesis retry/fallback, workspace settings, and the atomic run store (including path-traversal rejection). |
-| `pnpm typecheck`    | `tsc` with strict TypeScript 5.9.3 (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, and the rest of the locked `tsconfig.json`).                                                                                                                                                                                                     |
-| `pnpm lint`         | `eslint --max-warnings=0` (Sheriff, `eslint-plugin-zod`, `@limegrass/eslint-plugin-import-alias` for `@/*`, `@tanstack/eslint-plugin-router`).                                                                                                                                                                                                                         |
-| `pnpm sheriff`      | `@sherifforg/cli` dependency and config checks.                                                                                                                                                                                                                                                                                                                        |
-| `pnpm format:check` | Prettier (`--experimental-cli`) with `@prettier/plugin-oxc` and `prettier-plugin-packagejson`.                                                                                                                                                                                                                                                                         |
+Individual scripts:
 
-`pnpm build` produces the Nitro server bundle used by `pnpm start`.
+| Script              | What it checks                                                                                                                                                                                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`         | Vitest (`vitest run`) — colocated pure unit tests for CSV parsing, all 4 rules, bundled samples, false-positive rate, rule breakdown, timeline buckets, historic overview, verifier, deterministic synthesis, Markdown/JSON reports, env parsing, retry/fallback pipeline, SQLite stores, and breadcrumbs. |
+| `pnpm typecheck`    | Strict TypeScript 5.9.3 (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`).                                                                                                                                                                                                |
+| `pnpm lint`         | `eslint --max-warnings=0` (Sheriff, `eslint-plugin-zod`, `@limegrass/eslint-plugin-import-alias`, `@tanstack/eslint-plugin-router`).                                                                                                                                                                       |
+| `pnpm sheriff`      | `@sherifforg/cli` dependency and config checks.                                                                                                                                                                                                                                                            |
+| `pnpm format:check` | Prettier (`--experimental-cli`) with `@prettier/plugin-oxc`.                                                                                                                                                                                                                                               |
+| `pnpm build`        | Production Nitro + SPA build.                                                                                                                                                                                                                                                                              |
 
 ## Known limitations and production monitoring
 
-Residual failure modes in v1:
+### Residual failure modes
 
-1. Behavior outside the four explicit rules is invisible. Slow drain patterns and geographic impossible travel are examples.
-2. `hypotheses` are free-form interpretations. They are stored apart from `measured_facts` and each one includes `suggested_check`, but a plausible hypothesis can still be wrong if the operator skips that check.
-3. `abnormalHardCap` is a single global number. Cross-currency amounts are not FX-normalized, so a routine amount in one currency can look abnormal next to another.
-4. `data/app.db` is a single-node SQLite file. Concurrent multi-operator writes are out of scope.
+1. **Rule blind spots:** Patterns outside the four explicit rules (e.g. slow drains, impossible travel) are not detected.
+2. **Flat numeric allowlist:** `verifySynthesis` validates that numbers in `measured_facts` exist in the run's computed allowlist, not that a number is paired with the right attribute (e.g. swapping two anomalies' values).
+3. **Free-form hypotheses & data-limitation wording:** Numbers inside `hypotheses` are not checked against the allowlist, and `MISSING_DATA_LIMITATION` only verifies that `data_limitations` is non-empty when malformed rows exist.
+4. **Input surface:** While raw CSV rows never reach Gemini, `runName` (filename) and `accountId` strings do; output remains schema- and verifier-gated.
+5. **Cross-currency & concurrency:** `abnormalHardCap` is not FX-normalized, and `data/app.db` is single-node SQLite with no auth or multi-writer concurrency.
 
-Production detection and monitoring:
+### Production detection and monitoring
 
-1. Track per-rule precision and false-positive rate from operator triage labels. Alert when any rule’s false-positive rate exceeds about 20%.
-2. Log verifier rejection rate, retry rate, and fallback rate as structured telemetry so a model or prompt change shows up as a regression.
-3. Keep a versioned golden dataset of labeled true anomalies and benign edge cases, and run it in CI whenever rules or prompts change. The three files in `samples/` are the demo seed for that set.
-4. Move `data/app.db` to Postgres, and add latency, token usage, and error-code metrics behind the existing `RunStore` interface (`createRunStore`).
+1. **False-positive telemetry:** Track per-rule precision and false-positive rate from human triage labels; alert when any rule exceeds ~20%.
+2. **AI reliability metrics:** Log verifier rejection rate, retry rate, fallback rate, latency, and token usage so prompt or model regressions surface immediately.
+3. **Golden evaluation set in CI:** Maintain labeled true-positive and benign edge-case CSVs (seeded from `samples/`) to gate rule and prompt changes.
+4. **Storage scaling:** Swap `createRunStore` / `createSettingsStore` behind their interfaces from local SQLite to Postgres when moving beyond single-node usage.

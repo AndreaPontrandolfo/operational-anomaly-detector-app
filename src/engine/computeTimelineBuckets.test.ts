@@ -29,7 +29,6 @@ const buildAnomaly = (rowNumbers: number[]): Anomaly => {
     accountId: "ACC-1001",
     eventIds: rowNumbers.map((rowNumber) => `EVT-${String(rowNumber)}`),
     evidenceRows: [],
-    fingerprint: "fp",
     id: "ANM-001",
     measuredValue: rowNumbers.length,
     metadata: {},

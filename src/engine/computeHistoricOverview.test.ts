@@ -21,7 +21,6 @@ const buildRun = (
     },
     id,
     name: `Run ${id}`,
-    rawCsv: "event_id\nEVT-1\n",
     source: "upload",
     synthesis: {
       audit: {
@@ -65,7 +64,6 @@ describe("computeHistoricOverview", () => {
           accountId: "ACC-1",
           eventIds: ["EVT-1"],
           evidenceRows: [],
-          fingerprint: "fp-1",
           id: "ANM-001",
           measuredValue: 2,
           metadata: {},
@@ -91,12 +89,10 @@ describe("computeHistoricOverview", () => {
       },
       triage: {
         "ANM-001": {
-          note: "",
           status: "false_positive",
           updatedAt: "2026-06-02T00:00:00.000Z",
         },
         "ANM-999": {
-          note: "orphan",
           status: "confirmed",
           updatedAt: "2026-06-02T00:00:00.000Z",
         },

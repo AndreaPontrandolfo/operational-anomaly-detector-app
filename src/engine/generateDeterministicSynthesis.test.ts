@@ -88,7 +88,6 @@ const buildAnomaly = (input: AnomalyInput): Anomaly => {
     accountId: input.accountId,
     eventIds: [...input.eventIds],
     evidenceRows,
-    fingerprint: `fp-${input.id}`,
     id: input.id,
     measuredValue: input.measuredValue,
     metadata: input.metadata ?? {},

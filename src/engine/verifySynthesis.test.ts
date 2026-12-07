@@ -88,7 +88,6 @@ const buildAnomaly = (
         timestamp: "2099-11-27T16:45:22.000Z",
       },
     ],
-    fingerprint: `fp-${overrides.id}`,
     measuredValue: 15200,
     metadata: {},
     rowNumbers: [8, 9],

@@ -52,7 +52,6 @@ const buildRun = (
             timestamp: CREATED_AT,
           },
         ],
-        fingerprint: "fp-ANM-001",
         id: "ANM-001",
         measuredValue: 2,
         metadata: {},
@@ -70,7 +69,6 @@ const buildRun = (
         accountId: "ACC-1008",
         eventIds: ["EVT-3001"],
         evidenceRows: [],
-        fingerprint: "fp-ANM-002",
         id: "ANM-002",
         measuredValue: 4,
         metadata: {},
@@ -121,7 +119,6 @@ const buildRun = (
     },
     id: "run-incident-1",
     name: "Incident Burst",
-    rawCsv: "RAW_CSV_SHOULD_NOT_LEAK\nevent_id,amount\n",
     sampleId: "incident_burst",
     source: "sample",
     synthesis: {
@@ -162,19 +159,16 @@ const buildRun = (
       triage === "labeled"
         ? {
             "ANM-001": {
-              note: "checked a|b",
               status: "confirmed",
               updatedAt: "2026-03-02T01:00:00.000Z",
             },
             "ANM-002": {
-              note: "Retry loop after declines.",
               status: "false_positive",
               updatedAt: "2026-03-02T01:05:00.000Z",
             },
           }
         : {
             "ANM-001": {
-              note: "",
               status: "unreviewed",
               updatedAt: "2026-03-02T01:00:00.000Z",
             },
@@ -250,13 +244,13 @@ describe("buildMarkdownReport", () => {
     expect(markdown).toContain("Cross-currency amounts are not FX-normalized.");
     expect(markdown).toContain("## Anomalies");
     expect(markdown).toContain(
-      "| ID | Rule | Severity | Account | CSV lines | Triage | Note |",
+      "| ID | Rule | Severity | Account | CSV lines | Triage |",
     );
     expect(markdown).toContain(
-      "| ANM-001 | DUPLICATE_TRANSACTION | high | ACC-1004 | 14, 15 | confirmed | checked a\\|b |",
+      "| ANM-001 | DUPLICATE_TRANSACTION | high | ACC-1004 | 14, 15 | confirmed |",
     );
     expect(markdown).toContain(
-      "| ANM-002 | REPEATED_FAILURES | medium | ACC-1008 | 22 | false_positive | Retry loop after declines. |",
+      "| ANM-002 | REPEATED_FAILURES | medium | ACC-1008 | 22 | false_positive |",
     );
     expect(markdown).toContain("## Verifier Audit");
     expect(markdown).toContain("**Provider:** demo");
@@ -283,10 +277,10 @@ describe("buildMarkdownReport", () => {
     expect(markdown).toContain("**AI mode:** Gemini Live");
     expect(markdown).toContain("**False-positive rate:** N/A");
     expect(markdown).toContain(
-      "| ANM-001 | DUPLICATE_TRANSACTION | high | ACC-1004 | 14, 15 | unreviewed |  |",
+      "| ANM-001 | DUPLICATE_TRANSACTION | high | ACC-1004 | 14, 15 | unreviewed |",
     );
     expect(markdown).toContain(
-      "| ANM-002 | REPEATED_FAILURES | medium | ACC-1008 | 22 | unreviewed |  |",
+      "| ANM-002 | REPEATED_FAILURES | medium | ACC-1008 | 22 | unreviewed |",
     );
     expect(markdown).toContain("## Measured Facts (Verified)");
     expect(markdown).not.toContain("**Model:**");

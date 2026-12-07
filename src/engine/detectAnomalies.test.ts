@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { computeAnomalyFingerprint } from "./computeAnomalyFingerprint";
 import { detectAnomalies } from "./detectAnomalies";
 import { generateDeterministicSynthesis } from "./generateDeterministicSynthesis";
 import { parseTransactionsCsv } from "./parseTransactionsCsv";
@@ -125,13 +124,6 @@ describe("detectAnomalies", () => {
     expect(duplicate?.measuredValue).toBe(3);
     expect(duplicate?.thresholdValue).toBe(2);
     expect(duplicate?.evidenceRows).toHaveLength(3);
-    expect(duplicate?.fingerprint).toBe(
-      computeAnomalyFingerprint({
-        accountId: "ACC-1001",
-        primaryKey: "id:EVT-DUP",
-        rule: "DUPLICATE_TRANSACTION",
-      }),
-    );
     expectValidAnomalies(anomalies);
   });
 
@@ -162,11 +154,6 @@ describe("detectAnomalies", () => {
     expect(anomalies).toHaveLength(1);
     expect(anomalies[0]).toMatchObject({
       eventIds: ["EVT-REPLAY", "EVT-REPLAY", "EVT-REPLAY"],
-      fingerprint: computeAnomalyFingerprint({
-        accountId: "ACC-1001",
-        primaryKey: "id:EVT-REPLAY",
-        rule: "DUPLICATE_TRANSACTION",
-      }),
       rowNumbers: [2, 3, 4],
       rule: "DUPLICATE_TRANSACTION",
     });
@@ -239,22 +226,8 @@ describe("detectAnomalies", () => {
 
     expect(nearAnomalies).toHaveLength(1);
     expect(nearAnomalies[0]?.rowNumbers).toStrictEqual([5, 6]);
-    expect(nearAnomalies[0]?.fingerprint).toBe(
-      computeAnomalyFingerprint({
-        accountId: "ACC-1001",
-        primaryKey: "near:USD:42.5:5",
-        rule: "DUPLICATE_TRANSACTION",
-      }),
-    );
     expect(farAnomalies).toHaveLength(0);
     expect(boundaryAnomalies).toHaveLength(1);
-    expect(boundaryAnomalies[0]?.fingerprint).toBe(
-      computeAnomalyFingerprint({
-        accountId: "ACC-1001",
-        primaryKey: "near:USD:42.5:8",
-        rule: "DUPLICATE_TRANSACTION",
-      }),
-    );
   });
 
   test("flags a EUR amount above the MAD bound once 10 rows exist", () => {
@@ -286,11 +259,6 @@ describe("detectAnomalies", () => {
     expect(anomalies[0]).toMatchObject({
       accountId: "ACC-1001",
       eventIds: ["EVT-EUR-9"],
-      fingerprint: computeAnomalyFingerprint({
-        accountId: "ACC-1001",
-        primaryKey: "row:12:EVT-EUR-9",
-        rule: "ABNORMAL_TRANSACTION",
-      }),
       measuredValue: 200,
       rowNumbers: [12],
       rule: "ABNORMAL_TRANSACTION",
@@ -391,13 +359,6 @@ describe("detectAnomalies", () => {
       thresholdValue: 5,
       unit: "events",
     });
-    expect(anomalies[0]?.fingerprint).toBe(
-      computeAnomalyFingerprint({
-        accountId: "ACC-1004",
-        primaryKey: "burst:2026-03-04T08:00:00.000Z",
-        rule: "TOO_MANY_EVENTS",
-      }),
-    );
     expect(anomalies[0]?.evidenceRows).toHaveLength(8);
   });
 
@@ -476,13 +437,6 @@ describe("detectAnomalies", () => {
       thresholdValue: DEFAULT_THRESHOLDS.minFailuresInWindow,
       unit: "failures",
     });
-    expect(repeated?.fingerprint).toBe(
-      computeAnomalyFingerprint({
-        accountId: "ACC-1008",
-        primaryKey: `burst:${burstStart}`,
-        rule: "REPEATED_FAILURES",
-      }),
-    );
     expect(tooMany).toMatchObject({
       measuredValue: 9,
       rowNumbers: [2, 3, 4, 5, 6, 7, 8, 9, 20],

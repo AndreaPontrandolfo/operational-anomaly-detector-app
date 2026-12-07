@@ -1,4 +1,3 @@
-import { computeAnomalyFingerprint } from "./computeAnomalyFingerprint";
 import {
   type Anomaly,
   DEFAULT_THRESHOLDS,
@@ -25,7 +24,6 @@ interface AnomalyDraft {
   accountId: string;
   eventIds: string[];
   evidenceRows: EvidenceRow[];
-  fingerprint: string;
   measuredValue: number;
   metadata: Anomaly["metadata"];
   rowNumbers: number[];
@@ -99,7 +97,6 @@ const toEvidenceRow = (row: ParsedTransaction): EvidenceRow => {
 interface DraftInput {
   measuredValue: number;
   metadata: Anomaly["metadata"];
-  primaryKey: string;
   rows: readonly ParsedTransaction[];
   rule: RuleId;
   severity: Severity;
@@ -112,7 +109,6 @@ interface DraftInput {
 const draftFromRows = ({
   measuredValue,
   metadata,
-  primaryKey,
   rows,
   rule,
   severity,
@@ -143,11 +139,6 @@ const draftFromRows = ({
     accountId: anchor.accountId,
     eventIds: byLine.map((row) => row.eventId),
     evidenceRows: byLine.slice(0, EVIDENCE_ROW_LIMIT).map(toEvidenceRow),
-    fingerprint: computeAnomalyFingerprint({
-      accountId: anchor.accountId,
-      primaryKey,
-      rule,
-    }),
     measuredValue,
     metadata,
     rowNumbers: byLine.map((row) => row.lineNumber),
@@ -208,7 +199,6 @@ const detectExactDuplicates = (
       draftFromRows({
         measuredValue: rows.length,
         metadata: {},
-        primaryKey: `id:${eventId}`,
         rows,
         rule: "DUPLICATE_TRANSACTION",
         severity: "medium",
@@ -291,7 +281,6 @@ const detectNearDuplicates = (
         draftFromRows({
           measuredValue: cluster.length,
           metadata: {},
-          primaryKey: `near:${earliest.currency}:${String(earliest.amount)}:${String(earliest.lineNumber)}`,
           rows: cluster,
           rule: "DUPLICATE_TRANSACTION",
           severity: "medium",
@@ -412,7 +401,6 @@ const detectAbnormalAmounts = (
         draftFromRows({
           measuredValue: row.amount,
           metadata: {},
-          primaryKey: `row:${String(row.lineNumber)}:${row.eventId}`,
           rows: [row],
           rule: "ABNORMAL_TRANSACTION",
           severity: isStatisticalOnly ? "medium" : "high",
@@ -460,7 +448,6 @@ const detectEventBursts = (
         draftFromRows({
           measuredValue: burst.length,
           metadata: {},
-          primaryKey: `burst:${earliest.timestamp}`,
           rows: burst,
           rule: "TOO_MANY_EVENTS",
           severity: "high",
@@ -526,7 +513,6 @@ const detectRepeatedFailures = (
         draftFromRows({
           measuredValue: burst.length,
           metadata,
-          primaryKey: `burst:${earliest.timestamp}`,
           rows: burst,
           rule: "REPEATED_FAILURES",
           severity: "high",

@@ -5,7 +5,6 @@ import { getDefaultAnomalyService } from "@/server/getDefaultAnomalyService";
 
 const inputSchema = z.strictObject({
   anomalyId: z.string().trim().min(1),
-  note: z.string().trim(),
   runId: z.uuid(),
   status: TriageStatusSchema,
 });

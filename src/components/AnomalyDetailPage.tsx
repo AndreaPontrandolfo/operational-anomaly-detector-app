@@ -168,7 +168,6 @@ export const AnomalyDetailPage = ({
     updateTriageFn({
       data: {
         anomalyId: anomaly.id,
-        note: "",
         runId: run.id,
         status: nextStatus,
       },

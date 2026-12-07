@@ -20,7 +20,6 @@ import { runSynthesisPipeline } from "./runSynthesisPipeline";
 import { SAMPLE_DATASETS, type SampleDatasetMeta } from "./sampleDatasets";
 
 export interface AppBootstrap {
-  activeRun: AnalysisRun | null;
   aiConfig: {
     hasApiKey: boolean;
     mode: "demo" | "gemini";
@@ -37,7 +36,6 @@ interface AnalyzeCsvInput {
 
 interface UpdateTriageInput {
   anomalyId: string;
-  note: string;
   runId: string;
   status: TriageStatus;
 }
@@ -122,7 +120,6 @@ const createRunFromCsv = async (
     dataQuality: parsed.dataQuality,
     id: randomUUID(),
     name: input.name,
-    rawCsv: input.csvText,
     source: input.source,
     synthesis,
     thresholds,
@@ -168,12 +165,8 @@ const getBootstrap = async (
   deps: AnomalyServiceDependencies,
 ): Promise<AppBootstrap> => {
   const runs = await deps.store.listRuns();
-  const latestRun = runs[0];
-  const activeRun =
-    latestRun === undefined ? null : await deps.store.getRun(latestRun.id);
 
   return {
-    activeRun,
     aiConfig: {
       hasApiKey: deps.env.isGeminiConfigured,
       mode: deps.provider === null ? "demo" : "gemini",
@@ -230,7 +223,6 @@ const updateTriage = async (
     triage: {
       ...run.triage,
       [input.anomalyId]: {
-        note: input.note,
         status: input.status,
         updatedAt,
       },

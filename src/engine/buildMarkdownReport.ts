@@ -65,14 +65,8 @@ const formatAliases = (aliases: Readonly<Record<string, string>>): string => {
 const triageFor = (
   triage: Readonly<Record<string, TriageEntry>>,
   anomalyId: string,
-): { note: string; status: TriageEntry["status"] } => {
-  const entry = triage[anomalyId];
-
-  if (entry === undefined) {
-    return { note: "", status: "unreviewed" };
-  }
-
-  return { note: entry.note, status: entry.status };
+): TriageEntry["status"] => {
+  return triage[anomalyId]?.status ?? "unreviewed";
 };
 
 const joinLines = (lines: readonly string[]): string => lines.join("\n");
@@ -189,16 +183,13 @@ const anomalyTableRow = (
   anomaly: Anomaly,
   triage: Readonly<Record<string, TriageEntry>>,
 ): string => {
-  const entry = triageFor(triage, anomaly.id);
-
   return tableRow([
     anomaly.id,
     anomaly.rule,
     anomaly.severity,
     anomaly.accountId,
     anomaly.rowNumbers.join(", "),
-    entry.status,
-    entry.note,
+    triageFor(triage, anomaly.id),
   ]);
 };
 
@@ -206,16 +197,8 @@ const anomaliesSection = (run: AnalysisRun): string => {
   return joinLines([
     "## Anomalies",
     "",
-    tableRow([
-      "ID",
-      "Rule",
-      "Severity",
-      "Account",
-      "CSV lines",
-      "Triage",
-      "Note",
-    ]),
-    tableRow(["---", "---", "---", "---", "---", "---", "---"]),
+    tableRow(["ID", "Rule", "Severity", "Account", "CSV lines", "Triage"]),
+    tableRow(["---", "---", "---", "---", "---", "---"]),
     ...run.anomalies.map((anomaly) => anomalyTableRow(anomaly, run.triage)),
   ]);
 };

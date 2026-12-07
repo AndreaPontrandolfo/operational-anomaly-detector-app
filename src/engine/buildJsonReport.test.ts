@@ -27,7 +27,6 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
             timestamp: CREATED_AT,
           },
         ],
-        fingerprint: "fp-ANM-001",
         id: "ANM-001",
         measuredValue: 2,
         metadata: { windowSeconds: 30 },
@@ -60,7 +59,6 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
     },
     id: "run-incident-1",
     name: "Incident Burst",
-    rawCsv: "RAW_CSV_SHOULD_NOT_LEAK\nevent_id,amount\n",
     sampleId: "incident_burst",
     source: "sample",
     synthesis: {
@@ -108,12 +106,10 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
     ],
     triage: {
       "ANM-001": {
-        note: "checked a|b",
         status: primaryStatus,
         updatedAt: "2026-03-02T01:00:00.000Z",
       },
       "ANM-999": {
-        note: "orphan label",
         status: "false_positive",
         updatedAt: "2026-03-02T01:05:00.000Z",
       },
@@ -123,39 +119,35 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
 };
 
 describe("buildJsonReport", () => {
-  test("exports an audited snapshot without rawCsv", () => {
+  test("exports an audited run snapshot with falsePositiveRate", () => {
     const run = buildRun("confirmed");
     const sibling = buildRun("false_positive");
     const parsed: unknown = JSON.parse(buildJsonReport(run));
-    const { rawCsv, ...snapshot } = run;
 
-    expect(rawCsv).toContain("RAW_CSV_SHOULD_NOT_LEAK");
     expect(parsed).toStrictEqual({
-      ...snapshot,
+      ...run,
       falsePositiveRate: 0,
     });
     expect(parsed).toStrictEqual({
-      ...snapshot,
+      ...run,
       falsePositiveRate: computeFalsePositiveRate(run.triage, run.anomalies),
     });
 
     const falsePositiveParsed: unknown = JSON.parse(buildJsonReport(sibling));
 
     expect(falsePositiveParsed).toStrictEqual({
-      ...snapshot,
+      ...run,
       falsePositiveRate: 1,
       triage: sibling.triage,
     });
 
     const serialized = buildJsonReport(run);
 
-    expect(serialized).not.toContain("RAW_CSV_SHOULD_NOT_LEAK");
     expect(serialized).toContain('"id": "run-incident-1"');
     expect(serialized).toContain('"name": "Incident Burst"');
     expect(serialized).toContain('"falsePositiveRate": 0');
     expect(serialized).toContain('"malformedCount": 1');
     expect(serialized).toContain('"ANM-001"');
-    expect(serialized).toContain('"checked a|b"');
     expect(serialized).toContain('"verifierPassed": true');
     expect(serialized).toContain('"mode": "fallback"');
   });
@@ -163,14 +155,10 @@ describe("buildJsonReport", () => {
   test("sets falsePositiveRate to null when nothing is confirmed or false positive", () => {
     const run = buildRun("under_scrutiny");
     const parsed: unknown = JSON.parse(buildJsonReport(run));
-    const { rawCsv, ...snapshot } = run;
-
-    expect(rawCsv).toContain("RAW_CSV_SHOULD_NOT_LEAK");
 
     expect(parsed).toStrictEqual({
-      ...snapshot,
+      ...run,
       falsePositiveRate: null,
     });
-    expect(JSON.stringify(parsed)).not.toContain("RAW_CSV_SHOULD_NOT_LEAK");
   });
 });

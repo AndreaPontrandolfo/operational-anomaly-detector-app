@@ -124,7 +124,6 @@ const anomalySchema = z.strictObject({
   accountId: z.string().trim().min(1),
   eventIds: z.array(z.string().trim().min(1)),
   evidenceRows: z.array(evidenceRowSchema),
-  fingerprint: z.string().trim().min(1),
   id: z.string().trim().min(1),
   measuredValue: z.number(),
   metadata: z.record(z.string().min(1), z.json()),
@@ -142,7 +141,6 @@ const anomalySchema = z.strictObject({
 type Anomaly = z.output<typeof anomalySchema>;
 
 const triageEntrySchema = z.strictObject({
-  note: z.string().trim(),
   status: triageStatusSchema,
   updatedAt: z.string().trim().min(1),
 });
@@ -236,9 +234,6 @@ const analysisRunSchema = z.strictObject({
   dataQuality: dataQualityReportSchema,
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
-  // Keep the uploaded payload verbatim; trim would strip a leading BOM and trailing blank lines.
-  // eslint-disable-next-line zod/prefer-string-schema-with-trim
-  rawCsv: z.string(),
   sampleId: z.string().trim().min(1).optional(),
   source: sourceSchema,
   synthesis: synthesisRecordSchema,

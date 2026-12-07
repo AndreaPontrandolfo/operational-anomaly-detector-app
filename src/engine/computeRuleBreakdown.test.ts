@@ -7,7 +7,6 @@ const buildAnomaly = (id: string, rule: RuleId): Anomaly => {
     accountId: "ACC-1001",
     eventIds: ["EVT-1"],
     evidenceRows: [],
-    fingerprint: `fp-${id}`,
     id,
     measuredValue: 1,
     metadata: {},
@@ -25,7 +24,6 @@ const buildAnomaly = (id: string, rule: RuleId): Anomaly => {
 
 const entry = (status: TriageStatus): TriageEntry => {
   return {
-    note: "",
     status,
     updatedAt: "2026-03-01T00:00:00.000Z",
   };

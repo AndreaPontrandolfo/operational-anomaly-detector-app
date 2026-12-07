@@ -19,7 +19,6 @@ const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
         accountId: "ACC-1001",
         eventIds: ["EVT-1"],
         evidenceRows: [],
-        fingerprint: "fp-ANM-001",
         id: "ANM-001",
         measuredValue: 12_000,
         metadata: {},
@@ -46,7 +45,6 @@ const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
     },
     id,
     name: `Run ${id}`,
-    rawCsv: "event_id,timestamp\nEVT-1,2026-06-01T00:00:00.000Z\n",
     source: "upload",
     synthesis: {
       audit: {
@@ -83,7 +81,6 @@ const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
 
 const triage = (status: TriageStatus): AnalysisRun["triage"][string] => {
   return {
-    note: "",
     status,
     updatedAt: "2026-06-02T00:00:00.000Z",
   };

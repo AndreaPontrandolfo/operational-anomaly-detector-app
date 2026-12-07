@@ -2,49 +2,6 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-interface TableColumn {
-  name: string;
-}
-
-interface StoredPayloadRow {
-  id: string;
-  payload_json: string;
-}
-
-const renameStoredMalformedFields = (database: DatabaseSync): void => {
-  const columns = database
-    .prepare("PRAGMA table_info(runs)")
-    .all() as unknown as TableColumn[];
-  const names = new Set(columns.map((column) => column.name));
-
-  if (names.has("quarantined_count")) {
-    database.exec(
-      "ALTER TABLE runs RENAME COLUMN quarantined_count TO malformed_count",
-    );
-  }
-
-  const rows = database
-    .prepare("SELECT id, payload_json FROM runs")
-    .all() as unknown as StoredPayloadRow[];
-  const updatePayload = database.prepare(
-    "UPDATE runs SET payload_json = ? WHERE id = ?",
-  );
-
-  for (const row of rows) {
-    const next = row.payload_json
-      .replaceAll('"quarantinedCount"', '"malformedCount"')
-      .replaceAll('"quarantinedRows"', '"malformedRows"')
-      .replaceAll('"totalQuarantinedRows"', '"totalMalformedRows"')
-      .replaceAll("Quarantine reason ", "Malformed-row reason ")
-      .replaceAll(" rows were quarantined", " malformed rows were excluded")
-      .replaceAll('"investigate"', '"under_scrutiny"');
-
-    if (next !== row.payload_json) {
-      updatePayload.run(next, row.id);
-    }
-  }
-};
-
 const schemaSql = `
 CREATE TABLE IF NOT EXISTS runs (
   id TEXT PRIMARY KEY,
@@ -87,7 +44,6 @@ export const createDatabase = (
   }
 
   database.exec(schemaSql);
-  renameStoredMalformedFields(database);
 
   return database;
 };

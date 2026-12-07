@@ -1,14 +1,7 @@
 import type { ReactElement } from "react";
-import {
-  Badge,
-  Group,
-  Paper,
-  SimpleGrid,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Paper, SimpleGrid, Stack, Text, Title } from "@mantine/core";
 import { AnomaliesTable } from "@/components/AnomaliesTable";
+import { AnomalyBadgeList } from "@/components/AnomalyBadgeList";
 import { AnomalyCharts } from "@/components/AnomalyCharts";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { DataQualityPanel } from "@/components/DataQualityPanel";
@@ -51,27 +44,10 @@ const renderVerifiedFacts = (
                 gap={6}
               >
                 <Text size="sm">{fact.statement}</Text>
-                {fact.anomaly_ids.length === 0 ? null : (
-                  <Group gap={6}>
-                    {fact.anomaly_ids.map((anomalyId) => {
-                      return (
-                        <Badge
-                          key={anomalyId}
-                          color="blue"
-                          component="button"
-                          style={{ cursor: "pointer" }}
-                          type="button"
-                          variant="light"
-                          onClick={() => {
-                            onSelectAnomaly(anomalyId);
-                          }}
-                        >
-                          {anomalyId}
-                        </Badge>
-                      );
-                    })}
-                  </Group>
-                )}
+                <AnomalyBadgeList
+                  anomalyIds={fact.anomaly_ids}
+                  onSelectAnomaly={onSelectAnomaly}
+                />
               </Stack>
             );
           })

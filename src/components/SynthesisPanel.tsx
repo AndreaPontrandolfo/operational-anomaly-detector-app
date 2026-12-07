@@ -8,6 +8,7 @@ import {
   Text,
   Title,
 } from "@mantine/core";
+import { AnomalyBadgeList } from "@/components/AnomalyBadgeList";
 import type {
   SynthesisAudit,
   SynthesisContent,
@@ -32,37 +33,6 @@ const verificationBadge = (
   }
 
   return { color: "green", label: "Verified" };
-};
-
-const anomalyPills = (
-  anomalyIds: readonly string[],
-  onSelectAnomaly: (anomalyId: string) => void,
-): ReactElement | null => {
-  if (anomalyIds.length === 0) {
-    return null;
-  }
-
-  return (
-    <Group gap={6}>
-      {anomalyIds.map((anomalyId) => {
-        return (
-          <Badge
-            key={anomalyId}
-            color="blue"
-            component="button"
-            style={{ cursor: "pointer" }}
-            type="button"
-            variant="light"
-            onClick={() => {
-              onSelectAnomaly(anomalyId);
-            }}
-          >
-            {anomalyId}
-          </Badge>
-        );
-      })}
-    </Group>
-  );
 };
 
 const violationList = (
@@ -124,7 +94,10 @@ export const SynthesisPanel = ({
                   key={`${item.hypothesis}::${item.suggested_check}`}
                 >
                   <Stack gap="xs">
-                    {anomalyPills(item.related_anomaly_ids, onSelectAnomaly)}
+                    <AnomalyBadgeList
+                      anomalyIds={item.related_anomaly_ids}
+                      onSelectAnomaly={onSelectAnomaly}
+                    />
                     <Text size="sm">{item.hypothesis}</Text>
                     <Text size="sm">
                       <Text span fw={600}>

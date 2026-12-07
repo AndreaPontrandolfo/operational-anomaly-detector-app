@@ -396,6 +396,11 @@ describe("generateDeterministicSynthesis", () => {
 
     const content = generateDeterministicSynthesis(multiContext);
 
+    expect(content.measured_facts).toHaveLength(2);
+    expect(content.measured_facts[0]?.anomaly_ids).toStrictEqual([
+      "ANM-001",
+      "ANM-003",
+    ]);
     expect(content.hypotheses).toHaveLength(2);
     expect(content.hypotheses[0]?.related_anomaly_ids).toStrictEqual([
       "ANM-001",

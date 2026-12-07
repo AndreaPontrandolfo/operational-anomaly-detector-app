@@ -36,22 +36,46 @@ const hypothesisCopy: Record<
   },
 };
 
-const formatRows = (rowNumbers: readonly number[]): string => {
-  if (rowNumbers.length === 0) {
-    return "0 rows";
+const groupAnomaliesByRule = (
+  anomalies: readonly Anomaly[],
+): [RuleId, Anomaly[]][] => {
+  const grouped = new Map<RuleId, Anomaly[]>();
+
+  for (const anomaly of anomalies) {
+    const existing = grouped.get(anomaly.rule);
+
+    if (existing === undefined) {
+      grouped.set(anomaly.rule, [anomaly]);
+    } else {
+      existing.push(anomaly);
+    }
   }
 
-  return `rows ${rowNumbers.join(", ")}`;
+  return [...grouped.entries()];
 };
 
-const buildAnomalyFact = (anomaly: Anomaly): MeasuredFact => {
-  const primaryEventId = anomaly.eventIds[0];
-  const eventText =
-    primaryEventId === undefined ? "" : ` event ${primaryEventId}`;
+const buildRuleFact = (
+  rule: RuleId,
+  ruleAnomalies: readonly Anomaly[],
+): MeasuredFact => {
+  let peak = ruleAnomalies[0];
+
+  for (const anomaly of ruleAnomalies) {
+    if (peak === undefined || anomaly.measuredValue > peak.measuredValue) {
+      peak = anomaly;
+    }
+  }
+
+  const count = ruleAnomalies.length;
+  const noun = count === 1 ? "anomaly" : "anomalies";
+  const peakDetail =
+    peak === undefined
+      ? ""
+      : ` (peak ${String(peak.measuredValue)} ${peak.unit}, threshold ${String(peak.thresholdValue)} ${peak.unit})`;
 
   return {
-    anomaly_ids: [anomaly.id],
-    statement: `${anomaly.id} ${anomaly.rule} measured ${String(anomaly.measuredValue)} ${anomaly.unit} against threshold ${String(anomaly.thresholdValue)} across ${String(anomaly.eventIds.length)} events on account ${anomaly.accountId}${eventText} at ${anomaly.timestampStart} covering ${formatRows(anomaly.rowNumbers)}.`,
+    anomaly_ids: ruleAnomalies.map((anomaly) => anomaly.id),
+    statement: `${rule} flagged ${String(count)} ${noun}${peakDetail}.`,
   };
 };
 
@@ -69,22 +93,10 @@ const buildGroupedHypotheses = (
     ];
   }
 
-  const idsByRule = new Map<RuleId, string[]>();
-
-  for (const anomaly of anomalies) {
-    const existing = idsByRule.get(anomaly.rule);
-
-    if (existing === undefined) {
-      idsByRule.set(anomaly.rule, [anomaly.id]);
-    } else {
-      existing.push(anomaly.id);
-    }
-  }
-
-  return [...idsByRule.entries()].map(([rule, anomalyIds]) => {
+  return groupAnomaliesByRule(anomalies).map(([rule, ruleAnomalies]) => {
     return {
       hypothesis: hypothesisCopy[rule].hypothesis,
-      related_anomaly_ids: anomalyIds,
+      related_anomaly_ids: ruleAnomalies.map((anomaly) => anomaly.id),
       suggested_check: hypothesisCopy[rule].suggested_check,
     };
   });
@@ -124,7 +136,9 @@ export const generateDeterministicSynthesis = (
             statement: `Detected 0 anomalies across ${String(dataQuality.validRows)} valid rows out of ${String(dataQuality.totalRows)} total rows.`,
           },
         ]
-      : anomalies.map((anomaly) => buildAnomalyFact(anomaly));
+      : groupAnomaliesByRule(anomalies).map(([rule, ruleAnomalies]) =>
+          buildRuleFact(rule, ruleAnomalies),
+        );
 
   return {
     data_limitations: buildDataLimitations(dataQuality, runName),

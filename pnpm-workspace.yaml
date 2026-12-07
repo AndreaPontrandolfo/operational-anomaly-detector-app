@@ -5,3 +5,7 @@ permissions:
     skills: false
   "@tanstack/react-start":
     skills: false
+# Both devEngines pins use onFail: warn so npx can run cleanly;
+# these pnpm-workspace settings make pnpm 12 auto-download and manage the pinned pnpm and Node versions.
+pmOnFail: download
+runtimeOnFail: download

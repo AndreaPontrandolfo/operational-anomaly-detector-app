@@ -1,13 +1,7 @@
 import { DataTable, type DataTableSortStatus } from "mantine-datatable";
 import { type ReactElement, useState } from "react";
-import {
-  Group,
-  MultiSelect,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-} from "@mantine/core";
+import { MultiSelect, Text } from "@mantine/core";
+import { DataTableTextFilter } from "@/components/DataTableTextFilter";
 import type {
   Anomaly,
   RuleId,
@@ -145,41 +139,45 @@ export const AnomaliesTable = ({
   onSelectAnomaly,
   triage,
 }: AnomaliesTableProps): ReactElement => {
-  const [query, setQuery] = useState("");
+  const [idQuery, setIdQuery] = useState("");
+  const [accountQuery, setAccountQuery] = useState("");
   const [rules, setRules] = useState<RuleId[]>([]);
-  const [severity, setSeverity] = useState<Severity | null>(null);
-  const [triageFilter, setTriageFilter] = useState<TriageStatus | null>(null);
+  const [severities, setSeverities] = useState<Severity[]>([]);
+  const [triageStatuses, setTriageStatuses] = useState<TriageStatus[]>([]);
   const [sortStatus, setSortStatus] = useState<DataTableSortStatus<Anomaly>>({
     columnAccessor: "id",
     direction: "asc",
   });
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedIdQuery = idQuery.trim().toLowerCase();
+  const normalizedAccountQuery = accountQuery.trim().toLowerCase();
   const filtered = anomalies.filter((anomaly) => {
-    if (rules.length > 0 && !rules.includes(anomaly.rule)) {
-      return false;
-    }
-
-    if (severity !== null && anomaly.severity !== severity) {
-      return false;
-    }
-
     if (
-      triageFilter !== null &&
-      triageStatusFor(triage, anomaly.id) !== triageFilter
+      normalizedIdQuery.length > 0 &&
+      !anomaly.id.toLowerCase().includes(normalizedIdQuery)
     ) {
       return false;
     }
 
-    if (normalizedQuery.length === 0) {
-      return true;
+    if (rules.length > 0 && !rules.includes(anomaly.rule)) {
+      return false;
     }
 
-    const haystack = [anomaly.id, anomaly.accountId, ...anomaly.eventIds]
-      .join(" ")
-      .toLowerCase();
+    if (severities.length > 0 && !severities.includes(anomaly.severity)) {
+      return false;
+    }
 
-    return haystack.includes(normalizedQuery);
+    if (
+      normalizedAccountQuery.length > 0 &&
+      !anomaly.accountId.toLowerCase().includes(normalizedAccountQuery)
+    ) {
+      return false;
+    }
+
+    return (
+      triageStatuses.length === 0 ||
+      triageStatuses.includes(triageStatusFor(triage, anomaly.id))
+    );
   });
   const records = filtered.toSorted((left, right) => {
     const result = compareValues(
@@ -195,136 +193,153 @@ export const AnomaliesTable = ({
   });
 
   return (
-    <Stack gap="sm">
-      <Group grow align="flex-end">
-        <MultiSelect
-          clearable
-          data={ruleOptions}
-          label="Rule"
-          placeholder="All rules"
-          value={rules}
-          onChange={(value) => {
-            setRules(value.filter(isRuleId));
-          }}
-        />
-        <Select
-          clearable
-          data={severityOptions}
-          label="Severity"
-          placeholder="All severities"
-          value={severity}
-          onChange={(value) => {
-            if (value === null) {
-              setSeverity(null);
-
-              return;
-            }
-
-            if (isSeverity(value)) {
-              setSeverity(value);
-            }
-          }}
-        />
-        <Select
-          clearable
-          data={triageOptions}
-          label="Triage Status"
-          placeholder="All triage statuses"
-          value={triageFilter}
-          onChange={(value) => {
-            if (value === null) {
-              setTriageFilter(null);
-
-              return;
-            }
-
-            if (isTriageStatus(value)) {
-              setTriageFilter(value);
-            }
-          }}
-        />
-        <TextInput
-          aria-label="Search anomalies"
-          label="Search"
-          placeholder="ID, account, or event"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.currentTarget.value);
-          }}
-        />
-      </Group>
-      <DataTable
-        highlightOnHover
-        striped
-        withTableBorder
-        idAccessor="id"
-        minHeight={180}
-        fetching={loading}
-        records={records}
-        sortStatus={sortStatus}
-        borderRadius="md"
-        customRowAttributes={(anomaly) => ({ "data-anomaly-id": anomaly.id })}
-        rowStyle={() => ({ cursor: "pointer" })}
-        noRecordsText={
-          anomalies.length === 0
-            ? "No anomalies were flagged in this run."
-            : "No anomalies match the current filters."
-        }
-        columns={[
-          { accessor: "id", sortable: true, title: "ID" },
-          {
-            accessor: "rule",
-            render: (anomaly) => ruleLabels[anomaly.rule],
-            sortable: true,
-            title: "Rule",
+    <DataTable
+      highlightOnHover
+      striped
+      withTableBorder
+      borderRadius="md"
+      customRowAttributes={(anomaly) => ({ "data-anomaly-id": anomaly.id })}
+      fetching={loading}
+      idAccessor="id"
+      minHeight={180}
+      records={records}
+      rowStyle={() => ({ cursor: "pointer" })}
+      sortStatus={sortStatus}
+      noRecordsText={
+        anomalies.length === 0
+          ? "No anomalies were flagged in this run."
+          : "No anomalies match the current filters."
+      }
+      columns={[
+        {
+          accessor: "id",
+          filter: (
+            <DataTableTextFilter
+              label="ID"
+              placeholder="Filter by ID"
+              value={idQuery}
+              onChange={setIdQuery}
+              onClear={() => {
+                setIdQuery("");
+              }}
+            />
+          ),
+          filterPopoverProps: { width: 260 },
+          filtering: normalizedIdQuery.length > 0,
+          sortable: true,
+          title: "ID",
+        },
+        {
+          accessor: "rule",
+          filter: (
+            <MultiSelect
+              clearable
+              data={ruleOptions}
+              label="Rule"
+              placeholder="Filter by rule"
+              value={rules}
+              onChange={(value) => {
+                setRules(value.filter(isRuleId));
+              }}
+            />
+          ),
+          filterPopoverProps: { width: 260 },
+          filtering: rules.length > 0,
+          render: (anomaly) => ruleLabels[anomaly.rule],
+          sortable: true,
+          title: "Rule",
+        },
+        {
+          accessor: "severity",
+          filter: (
+            <MultiSelect
+              clearable
+              data={severityOptions}
+              label="Severity"
+              placeholder="Filter by severity"
+              value={severities}
+              onChange={(value) => {
+                setSeverities(value.filter(isSeverity));
+              }}
+            />
+          ),
+          filterPopoverProps: { width: 260 },
+          filtering: severities.length > 0,
+          render: (anomaly) => {
+            return (
+              <Text c={severityColors[anomaly.severity]} fw={600} size="sm">
+                {severityLabels[anomaly.severity]}
+              </Text>
+            );
           },
-          {
-            accessor: "severity",
-            render: (anomaly) => {
-              return (
-                <Text c={severityColors[anomaly.severity]} fw={600} size="sm">
-                  {severityLabels[anomaly.severity]}
-                </Text>
-              );
-            },
-            sortable: true,
-            title: "Severity",
+          sortable: true,
+          title: "Severity",
+        },
+        {
+          accessor: "accountId",
+          filter: (
+            <DataTableTextFilter
+              label="Account"
+              placeholder="Filter by account"
+              value={accountQuery}
+              onChange={setAccountQuery}
+              onClear={() => {
+                setAccountQuery("");
+              }}
+            />
+          ),
+          filterPopoverProps: { width: 260 },
+          filtering: normalizedAccountQuery.length > 0,
+          sortable: true,
+          title: "Account",
+        },
+        {
+          accessor: "measuredValue",
+          render: (anomaly) => {
+            return `${formatQuantity(anomaly.measuredValue, anomaly.unit)} vs ${formatQuantity(anomaly.thresholdValue, anomaly.unit)}`;
           },
-          { accessor: "accountId", sortable: true, title: "Account" },
-          {
-            accessor: "measuredValue",
-            render: (anomaly) => {
-              return `${formatQuantity(anomaly.measuredValue, anomaly.unit)} vs ${formatQuantity(anomaly.thresholdValue, anomaly.unit)}`;
-            },
-            sortable: true,
-            title: "Measured vs. Threshold",
-          },
-          {
-            accessor: "rowNumbers",
-            render: (anomaly) => anomaly.rowNumbers.join(", "),
-            sortable: true,
-            title: "CSV Lines",
-          },
-          {
-            accessor: "triageStatus",
-            render: (anomaly) => {
-              const status = triageStatusFor(triage, anomaly.id);
+          sortable: true,
+          title: "Measured vs. Threshold",
+        },
+        {
+          accessor: "rowNumbers",
+          render: (anomaly) => anomaly.rowNumbers.join(", "),
+          sortable: true,
+          title: "CSV Lines",
+        },
+        {
+          accessor: "triageStatus",
+          filter: (
+            <MultiSelect
+              clearable
+              data={triageOptions}
+              label="Triage Status"
+              placeholder="Filter by triage status"
+              value={triageStatuses}
+              onChange={(value) => {
+                setTriageStatuses(value.filter(isTriageStatus));
+              }}
+            />
+          ),
+          filterPopoverProps: { width: 260 },
+          filtering: triageStatuses.length > 0,
+          render: (anomaly) => {
+            const status = triageStatusFor(triage, anomaly.id);
 
-              return (
-                <Text c={triageColors[status]} fw={600} size="sm">
-                  {triageLabels[status]}
-                </Text>
-              );
-            },
-            sortable: true,
-            title: "Triage Status",
+            return (
+              <Text c={triageColors[status]} fw={600} size="sm">
+                {triageLabels[status]}
+              </Text>
+            );
           },
-        ]}
-        onSortStatusChange={setSortStatus}
-        onRowClick={({ record }) => {
-          onSelectAnomaly(record.id);
-        }}
-      />
-    </Stack>
+          sortable: true,
+          title: "Triage Status",
+        },
+      ]}
+      onSortStatusChange={setSortStatus}
+      onRowClick={({ record }) => {
+        onSelectAnomaly(record.id);
+      }}
+    />
   );
 };

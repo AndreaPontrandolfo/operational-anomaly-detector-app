@@ -99,22 +99,12 @@ export const DataQualityPanel = ({
   const start = (currentPage - 1) * pageSize;
   const pageRecords = sorted.slice(start, start + pageSize);
 
-  const summaryText =
-    dataQuality.malformedCount === 0
-      ? `All ${dataQuality.totalRows.toLocaleString("en-US")} rows passed validation.`
-      : `${dataQuality.malformedCount.toLocaleString("en-US")} of ${dataQuality.totalRows.toLocaleString("en-US")} rows were malformed (${dataQuality.validRows.toLocaleString("en-US")} valid).`;
-
   return (
     <Paper withBorder p="sm" radius="md">
       <Stack gap="sm">
-        <Group align="center" justify="space-between">
-          <Title order={2} size="h4">
-            Malformed Rows
-          </Title>
-          <Text c="dimmed" size="sm">
-            {summaryText}
-          </Text>
-        </Group>
+        <Title order={2} size="h4">
+          Malformed Rows
+        </Title>
         {dataQuality.malformedRows.length === 0 ? null : (
           <Group grow align="flex-end">
             <MultiSelect

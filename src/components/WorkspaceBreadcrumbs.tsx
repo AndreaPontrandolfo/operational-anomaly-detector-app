@@ -18,10 +18,7 @@ export const WorkspaceBreadcrumbs = (): ReactElement | null => {
   }
 
   return (
-    <Breadcrumbs
-      mb="lg"
-      separator={<IconChevronRight aria-hidden size={14} />}
-    >
+    <Breadcrumbs mb="lg" separator={<IconChevronRight aria-hidden size={14} />}>
       {breadcrumbItems.map((item, itemIndex) => {
         const isCurrentPage = itemIndex === breadcrumbItems.length - 1;
         const itemKey =

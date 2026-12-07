@@ -109,11 +109,7 @@ export const AppLayout = ({
               </Text>
             )}
             {run === null ? null : (
-              <Badge
-                color="gray"
-                variant="light"
-                visibleFrom="sm"
-              >
+              <Badge color="gray" variant="light" visibleFrom="sm">
                 {sourceLabel(run.source)}
               </Badge>
             )}

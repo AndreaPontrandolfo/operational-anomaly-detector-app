@@ -6,12 +6,7 @@ import type {
   TriageStatus,
 } from "@/engine/schemas";
 
-type PendingAction =
-  | "idle"
-  | "regenerate"
-  | "rerun"
-  | "simulate"
-  | "triage";
+type PendingAction = "idle" | "regenerate" | "rerun" | "simulate" | "triage";
 
 export interface RunWorkspaceContextValue {
   commitRun: (run: AnalysisRun) => void;

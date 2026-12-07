@@ -10,6 +10,7 @@
     "format:write": "prettier --write --experimental-cli --cache --cache-location=node_modules/.cache/.prettiercache .",
     "lint": "eslint --max-warnings=0",
     "lint:fix": "eslint --fix",
+    "merge-checks": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm sheriff && pnpm test && pnpm build",
     "sheriff": "sheriff",
     "start": "node --env-file-if-exists=.env .output/server/index.mjs",
     "test": "vitest run",

@@ -5,15 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Alert,
-  Center,
-  Loader,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Alert, Center, Loader, Stack, Text, Title } from "@mantine/core";
 import { createFileRoute } from "@tanstack/react-router";
 import { HistoryRunsTable } from "@/components/HistoryRunsTable";
 import { WorkspaceLayout } from "@/components/WorkspaceLayout";

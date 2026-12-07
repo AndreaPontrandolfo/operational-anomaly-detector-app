@@ -15,12 +15,7 @@ import { updateTriageFn } from "@/server/functions/updateTriageFn";
 import { formatWorkspaceActionError } from "@/utils/formatWorkspaceActionError";
 import { runWorkspaceContext } from "@/workspace/runWorkspaceContext";
 
-type PendingAction =
-  | "idle"
-  | "regenerate"
-  | "rerun"
-  | "simulate"
-  | "triage";
+type PendingAction = "idle" | "regenerate" | "rerun" | "simulate" | "triage";
 
 interface RunWorkspaceScopeProps {
   initialRun: AnalysisRun;
@@ -39,7 +34,9 @@ export const RunWorkspaceScope = ({
   );
   const [simulation, setSimulation] =
     useState<HallucinationSimulationResult | null>(null);
-  const [selectedAnomalyId, setSelectedAnomalyId] = useState<string | null>(null);
+  const [selectedAnomalyId, setSelectedAnomalyId] = useState<string | null>(
+    null,
+  );
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [revealNonce, setRevealNonce] = useState(0);
   const generation = useRef(0);
@@ -131,9 +128,10 @@ export const RunWorkspaceScope = ({
     [guard],
   );
 
-  const requireActiveRun = useCallback((): AnalysisRun => 
-    activeRunRef.current
-  , []);
+  const requireActiveRun = useCallback(
+    (): AnalysisRun => activeRunRef.current,
+    [],
+  );
 
   const onRerunThresholds = useCallback((): void => {
     const activeRun = requireActiveRun();

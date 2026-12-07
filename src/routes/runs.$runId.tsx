@@ -8,9 +8,7 @@ const runLayoutRouteApi = getRouteApi("/runs/$runId");
 const RunLayoutRoute = (): ReactElement => {
   const initialRun = runLayoutRouteApi.useLoaderData();
 
-  return (
-    <RunWorkspaceScope key={initialRun.id} initialRun={initialRun} />
-  );
+  return <RunWorkspaceScope key={initialRun.id} initialRun={initialRun} />;
 };
 
 export const Route = createFileRoute("/runs/$runId")({

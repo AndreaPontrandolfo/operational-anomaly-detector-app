@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 import { Tabs } from "@mantine/core";
-import { IconAdjustmentsHorizontal, IconLayoutDashboard } from "@tabler/icons-react";
+import {
+  IconAdjustmentsHorizontal,
+  IconLayoutDashboard,
+} from "@tabler/icons-react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 interface RunPageTabsProps {
@@ -23,18 +26,14 @@ export const RunPageTabs = ({ runId }: RunPageTabsProps): ReactElement => {
         <Tabs.Tab
           leftSection={<IconLayoutDashboard size={16} stroke={1.7} />}
           value="overview"
-          renderRoot={(props) => (
-            <Link {...props} to={overviewPath} />
-          )}
+          renderRoot={(props) => <Link {...props} to={overviewPath} />}
         >
           Overview
         </Tabs.Tab>
         <Tabs.Tab
           leftSection={<IconAdjustmentsHorizontal size={16} stroke={1.7} />}
           value="thresholds"
-          renderRoot={(props) => (
-            <Link {...props} to={thresholdsPath} />
-          )}
+          renderRoot={(props) => <Link {...props} to={thresholdsPath} />}
         >
           Rule Thresholds
         </Tabs.Tab>

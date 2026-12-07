@@ -1,4 +1,4 @@
-# Operational Anomaly Assistant
+# Operational Anomaly Detector
 
 Trial #5 (_Assistente AI per analisi di anomalie operative_) — an app for analyzing payment and operational transaction CSVs. Deterministic validation and rule detection run first; AI synthesis runs second and is gated by a deterministic post-verifier.
 

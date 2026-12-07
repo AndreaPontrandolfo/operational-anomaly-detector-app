@@ -12,7 +12,7 @@ export const RootDocument = ({ children }: InlineInterface): ReactElement => {
         <ColorSchemeScript />
         <meta charSet="utf-8" />
         <meta content="width=device-width, initial-scale=1" name="viewport" />
-        <title>Operational Anomaly Assistant</title>
+        <title>Operational Anomaly Detector</title>
         <HeadContent />
       </head>
       <body>

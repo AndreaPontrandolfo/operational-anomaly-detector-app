@@ -46,7 +46,7 @@ export const AppLayout = ({
             size="sm"
             style={{ minWidth: 0 }}
           >
-            Operational Anomaly Assistant
+            Operational Anomaly Detector
           </Text>
         </Group>
       </AppShell.Header>

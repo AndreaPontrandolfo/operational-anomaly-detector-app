@@ -9,7 +9,7 @@ interface GetWorkspaceBreadcrumbItemsInput {
 }
 
 const homeCrumb: WorkspaceBreadcrumbItem = {
-  label: "Home",
+  label: "Overview",
   to: "/",
 };
 
@@ -23,7 +23,11 @@ export const getWorkspaceBreadcrumbItems = ({
   runId,
 }: GetWorkspaceBreadcrumbItemsInput): WorkspaceBreadcrumbItem[] | null => {
   if (routeId === "/") {
-    return [{ label: "Home" }];
+    return [{ label: "Overview" }];
+  }
+
+  if (routeId === "/new-analysis") {
+    return [homeCrumb, { label: "New Analysis" }];
   }
 
   if (routeId === "/history") {

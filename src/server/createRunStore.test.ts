@@ -1,28 +1,16 @@
-import { access, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import {
   type AnalysisRun,
   DEFAULT_THRESHOLDS,
   type TriageStatus,
 } from "@/engine/schemas";
+import { createDatabase } from "./createDatabase";
 import { createRunStore } from "./createRunStore";
-
-const directories: string[] = [];
 
 interface RunFixtureOverrides {
   triage?: AnalysisRun["triage"];
   updatedAt: string;
 }
-
-const createDirectory = async (): Promise<string> => {
-  const directory = await mkdtemp(path.join(tmpdir(), "nurtigo-runs-"));
-
-  directories.push(directory);
-
-  return directory;
-};
 
 const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
   return {
@@ -102,17 +90,8 @@ const triage = (status: TriageStatus): AnalysisRun["triage"][string] => {
 };
 
 describe("createRunStore", () => {
-  afterEach(async () => {
-    await Promise.all(
-      directories.splice(0).map(async (directory) => {
-        await rm(directory, { force: true, recursive: true });
-      }),
-    );
-  });
-
   test("saves, reads, lists newest updatedAt first, and deletes a run", async () => {
-    const directory = await createDirectory();
-    const store = createRunStore(directory);
+    const store = createRunStore(createDatabase(":memory:"));
     const older = buildRun("11111111-1111-4111-8111-111111111111", {
       triage: { "ANM-001": triage("false_positive") },
       updatedAt: "2026-06-01T00:00:00.000Z",
@@ -152,12 +131,7 @@ describe("createRunStore", () => {
         updatedAt: older.updatedAt,
       },
     ]);
-
-    const files = await readdir(directory);
-
-    expect(files.toSorted()).toStrictEqual(
-      [`${newer.id}.json`, `${older.id}.json`].toSorted(),
-    );
+    await expect(store.listFullRuns()).resolves.toStrictEqual([older, newer]);
     await expect(store.deleteRun(older.id)).resolves.toBeTruthy();
     await expect(store.getRun(older.id)).resolves.toBeNull();
     await expect(store.deleteRun(older.id)).resolves.toBeFalsy();
@@ -166,16 +140,13 @@ describe("createRunStore", () => {
     ).resolves.toBeNull();
   });
 
-  test("skips a corrupted JSON file without crashing listRuns", async () => {
-    const directory = await createDirectory();
-    const store = createRunStore(directory);
+  test("lists an untriaged run with a null false-positive rate", async () => {
+    const store = createRunStore(createDatabase(":memory:"));
     const run = buildRun("44444444-4444-4444-8444-444444444444", {
       updatedAt: "2026-06-04T00:00:00.000Z",
     });
 
     await store.saveRun(run);
-    await writeFile(path.join(directory, "corrupt.json"), "{not json", "utf8");
-    await writeFile(path.join(directory, "truncated.json"), "", "utf8");
 
     await expect(store.listRuns()).resolves.toStrictEqual([
       expect.objectContaining({
@@ -185,17 +156,42 @@ describe("createRunStore", () => {
     ]);
   });
 
-  test("rejects path-traversal and non-UUID ids before touching disk", async () => {
-    const directory = await createDirectory();
-    const store = createRunStore(directory);
-    const escapedPackage = path.join(directory, "..", "package.json.json");
-    const escapedPasswd = path.join(
-      directory,
-      "..",
-      "..",
-      "etc",
-      "passwd.json",
-    );
+  test("skips a corrupted payload without crashing listFullRuns", async () => {
+    const database = createDatabase(":memory:");
+    const store = createRunStore(database);
+    const run = buildRun("55555555-5555-4555-8555-555555555555", {
+      updatedAt: "2026-06-05T00:00:00.000Z",
+    });
+
+    await store.saveRun(run);
+    database
+      .prepare(
+        `INSERT INTO runs (
+          id, name, source, sample_id, created_at, updated_at, total_rows,
+          quarantined_count, anomaly_count, ai_mode, false_positive_rate, payload_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        "66666666-6666-4666-8666-666666666666",
+        "Corrupt",
+        "upload",
+        null,
+        "2026-06-06T00:00:00.000Z",
+        "2026-06-06T00:00:00.000Z",
+        1,
+        0,
+        0,
+        "demo",
+        null,
+        "{not json",
+      );
+
+    await expect(store.listRuns()).resolves.toHaveLength(2);
+    await expect(store.listFullRuns()).resolves.toStrictEqual([run]);
+  });
+
+  test("rejects path-traversal and non-UUID ids before querying", async () => {
+    const store = createRunStore(createDatabase(":memory:"));
 
     await expect(store.getRun("../package.json")).rejects.toThrow(
       'Invalid run id "../package.json".',
@@ -208,8 +204,6 @@ describe("createRunStore", () => {
         buildRun("../package.json", { updatedAt: "2026-06-01T00:00:00.000Z" }),
       ),
     ).rejects.toThrow('Invalid run id "../package.json".');
-    await expect(readdir(directory)).resolves.toStrictEqual([]);
-    await expect(access(escapedPackage)).rejects.toThrow("ENOENT");
-    await expect(access(escapedPasswd)).rejects.toThrow("ENOENT");
+    await expect(store.listRuns()).resolves.toStrictEqual([]);
   });
 });

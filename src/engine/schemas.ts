@@ -266,6 +266,41 @@ const runSummarySchema = z.strictObject({
 
 type RunSummary = z.output<typeof runSummarySchema>;
 
+const historicTrendPointSchema = z.strictObject({
+  anomalies: z.int().nonnegative(),
+  createdAt: z.string().trim().min(1),
+  label: z.string().trim().min(1),
+  quarantinedRows: z.int().nonnegative(),
+  runId: z.string().trim().min(1),
+  runName: z.string().trim().min(1),
+  validRows: z.int().nonnegative(),
+});
+
+type HistoricTrendPoint = z.output<typeof historicTrendPointSchema>;
+
+const historicRuleDistributionItemSchema = z.strictObject({
+  confirmed: z.int().nonnegative(),
+  count: z.int().nonnegative(),
+  falsePositive: z.int().nonnegative(),
+  rule: ruleIdSchema,
+});
+
+type HistoricRuleDistributionItem = z.output<
+  typeof historicRuleDistributionItemSchema
+>;
+
+const historicOverviewSchema = z.strictObject({
+  overallFalsePositiveRate: z.number().min(0).max(1).nullable(),
+  ruleDistribution: z.array(historicRuleDistributionItemSchema),
+  runCount: z.int().nonnegative(),
+  totalAnomalies: z.int().nonnegative(),
+  totalQuarantinedRows: z.int().nonnegative(),
+  totalRowsAnalyzed: z.int().nonnegative(),
+  trends: z.array(historicTrendPointSchema),
+});
+
+type HistoricOverview = z.output<typeof historicOverviewSchema>;
+
 const csvLimits = {
   maxBytes: 5 * 1024 * 1024,
   maxRows: 20_000,
@@ -278,6 +313,9 @@ export {
   dataQualityReportSchema as DataQualityReportSchema,
   defaultThresholds as DEFAULT_THRESHOLDS,
   evidenceRowSchema as EvidenceRowSchema,
+  historicOverviewSchema as HistoricOverviewSchema,
+  historicRuleDistributionItemSchema as HistoricRuleDistributionItemSchema,
+  historicTrendPointSchema as HistoricTrendPointSchema,
   hypothesisSchema as HypothesisSchema,
   measuredFactSchema as MeasuredFactSchema,
   parsedTransactionSchema as ParsedTransactionSchema,
@@ -303,6 +341,9 @@ export type {
   Anomaly,
   DataQualityReport,
   EvidenceRow,
+  HistoricOverview,
+  HistoricRuleDistributionItem,
+  HistoricTrendPoint,
   Hypothesis,
   MeasuredFact,
   ParsedTransaction,

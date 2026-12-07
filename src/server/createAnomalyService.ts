@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { computeHistoricOverview } from "@/engine/computeHistoricOverview";
 import { computeTimelineBuckets } from "@/engine/computeTimelineBuckets";
 import { detectAnomalies } from "@/engine/detectAnomalies";
 import { parseTransactionsCsv } from "@/engine/parseTransactionsCsv";
 import {
   type AnalysisRun,
   AnalysisRunSchema,
+  type HistoricOverview,
   type RuleThresholds,
   type RunSummary,
   type TriageStatus,
@@ -45,6 +47,7 @@ export interface AnomalyService {
   analyzeSample: (sampleId: SampleDatasetMeta["id"]) => Promise<AnalysisRun>;
   deleteRun: (runId: string) => Promise<boolean>;
   getBootstrap: () => Promise<AppBootstrap>;
+  getHistoricOverview: () => Promise<HistoricOverview>;
   getRun: (runId: string) => Promise<AnalysisRun | null>;
   getSettings: () => Promise<RuleThresholds>;
   updateSettings: (thresholds: RuleThresholds) => Promise<RuleThresholds>;
@@ -181,6 +184,12 @@ const getBootstrap = async (
   };
 };
 
+const getHistoricOverview = async (
+  deps: AnomalyServiceDependencies,
+): Promise<HistoricOverview> => {
+  return computeHistoricOverview(await deps.store.listFullRuns());
+};
+
 const getRun = async (
   deps: AnomalyServiceDependencies,
   runId: string,
@@ -245,6 +254,7 @@ export const createAnomalyService = (
     analyzeSample: async (sampleId) => analyzeSample(deps, sampleId),
     deleteRun: async (runId) => deleteRun(deps, runId),
     getBootstrap: async () => getBootstrap(deps),
+    getHistoricOverview: async () => getHistoricOverview(deps),
     getRun: async (runId) => getRun(deps, runId),
     getSettings: async () => getSettings(deps),
     updateSettings: async (thresholds) => updateSettings(deps, thresholds),

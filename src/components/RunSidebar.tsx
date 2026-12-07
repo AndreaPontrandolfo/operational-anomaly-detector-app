@@ -1,6 +1,11 @@
 import type { ReactElement } from "react";
 import { AppShell, NavLink, ScrollArea, Stack } from "@mantine/core";
-import { IconFilePlus, IconHistory, IconSettings } from "@tabler/icons-react";
+import {
+  IconFilePlus,
+  IconHistory,
+  IconHome,
+  IconSettings,
+} from "@tabler/icons-react";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 interface RunSidebarProps {
@@ -11,7 +16,8 @@ export const RunSidebar = ({ onNavigate }: RunSidebarProps): ReactElement => {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const isNewAnalysisActive = pathname === "/";
+  const isOverviewActive = pathname === "/";
+  const isNewAnalysisActive = pathname === "/new-analysis";
   const isHistoryActive =
     pathname === "/history" || pathname.startsWith("/history/");
   const isSettingsActive = pathname === "/settings";
@@ -24,12 +30,21 @@ export const RunSidebar = ({ onNavigate }: RunSidebarProps): ReactElement => {
     <AppShell.Section grow component={ScrollArea} p="sm" type="auto">
       <Stack gap="xs">
         <NavLink
+          active={isOverviewActive}
           bdrs="md"
+          component={Link}
+          label="Overview"
+          leftSection={<IconHome size={18} stroke={1.7} />}
+          to="/"
+          onClick={handleNavigate}
+        />
+        <NavLink
           active={isNewAnalysisActive}
+          bdrs="md"
           component={Link}
           label="New Analysis"
           leftSection={<IconFilePlus size={18} stroke={1.7} />}
-          to="/"
+          to="/new-analysis"
           onClick={handleNavigate}
         />
         <NavLink

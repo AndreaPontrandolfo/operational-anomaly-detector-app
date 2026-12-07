@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HistoryRouteImport } from './routes/history'
+import { Route as NewAnalysisRouteImport } from './routes/new-analysis'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as RunsRunIdRouteImport } from './routes/runs.$runId'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const HistoryRoute = HistoryRouteImport.update({
   id: '/history',
   path: '/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewAnalysisRoute = NewAnalysisRouteImport.update({
+  id: '/new-analysis',
+  path: '/new-analysis',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -38,12 +44,14 @@ const RunsRunIdRoute = RunsRunIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/history': typeof HistoryRoute
+  '/new-analysis': typeof NewAnalysisRoute
   '/settings': typeof SettingsRoute
   '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/history': typeof HistoryRoute
+  '/new-analysis': typeof NewAnalysisRoute
   '/settings': typeof SettingsRoute
   '/runs/$runId': typeof RunsRunIdRoute
 }
@@ -51,20 +59,28 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/history': typeof HistoryRoute
+  '/new-analysis': typeof NewAnalysisRoute
   '/settings': typeof SettingsRoute
   '/runs/$runId': typeof RunsRunIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/history' | '/settings' | '/runs/$runId'
+  fullPaths: '/' | '/history' | '/new-analysis' | '/settings' | '/runs/$runId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/history' | '/settings' | '/runs/$runId'
-  id: '__root__' | '/' | '/history' | '/settings' | '/runs/$runId'
+  to: '/' | '/history' | '/new-analysis' | '/settings' | '/runs/$runId'
+  id:
+    | '__root__'
+    | '/'
+    | '/history'
+    | '/new-analysis'
+    | '/settings'
+    | '/runs/$runId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HistoryRoute: typeof HistoryRoute
+  NewAnalysisRoute: typeof NewAnalysisRoute
   SettingsRoute: typeof SettingsRoute
   RunsRunIdRoute: typeof RunsRunIdRoute
 }
@@ -83,6 +99,13 @@ declare module '@tanstack/react-router' {
       path: '/history'
       fullPath: '/history'
       preLoaderRoute: typeof HistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/new-analysis': {
+      id: '/new-analysis'
+      path: '/new-analysis'
+      fullPath: '/new-analysis'
+      preLoaderRoute: typeof NewAnalysisRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -105,6 +128,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HistoryRoute: HistoryRoute,
+  NewAnalysisRoute: NewAnalysisRoute,
   SettingsRoute: SettingsRoute,
   RunsRunIdRoute: RunsRunIdRoute,
 }

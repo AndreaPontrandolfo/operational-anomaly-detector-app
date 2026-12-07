@@ -11,8 +11,9 @@ coverage/
 *.tsbuildinfo
 
 # Local runtime data & secrets
-data/runs/
-data/settings.json
+data/*.db
+data/*.db-wal
+data/*.db-shm
 .env
 .env.*
 !.env.example

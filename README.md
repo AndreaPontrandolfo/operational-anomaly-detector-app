@@ -35,7 +35,7 @@ Production:
 pnpm build && pnpm start
 ```
 
-`pnpm start` runs `node --env-file-if-exists=.env .output/server/index.mjs` (Node >= 22.23.1). `.env` and `data/runs/` are gitignored. Copy `.env.example` rather than committing secrets.
+`pnpm start` runs `node --env-file-if-exists=.env .output/server/index.mjs` (Node >= 22.23.1). `.env` and `data/*.db*` are gitignored. Copy `.env.example` rather than committing secrets.
 
 ## Bundled sample datasets
 
@@ -56,10 +56,10 @@ Each module exports one named function. Framework config files (`vite.config.ts`
 | Layer  | Path                             | Responsibility                                                                                                                                                                                                                                                                                                        |
 | ------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Engine | `src/engine/`                    | Framework-free parsing, the four rules, fingerprints, false-positive rate, chart buckets, synthesis verification, deterministic narrative, Markdown and JSON reports.                                                                                                                                                 |
-| Server | `src/server/`                    | Env validation, Gemini client, atomic JSON run store (`data/runs/<uuid>.json`), workspace settings (`data/settings.json`), sample loader, synthesis pipeline, and thin `createServerFn` endpoints under `src/server/functions/`.                                                                                      |
+| Server | `src/server/`                    | Env validation, Gemini client, built-in `node:sqlite` store (`data/app.db` for runs and workspace settings), sample loader, synthesis pipeline, and thin `createServerFn` endpoints under `src/server/functions/`.                                                                                                    |
 | UI     | `src/components/`, `src/routes/` | Mantine 9 dashboard: `AppLayout`, `RunSidebar`, `SummaryStats`, `AnomalyCharts`, `DataQualityPanel`, `SynthesisPanel`, `AnomaliesTable`, `EvidenceDrawer`, plus `AppErrorBoundary`, `RootRenderErrorFallback`, and `RootDocument`. Page routes are not server-rendered (`tanstackStart({ spa: { enabled: true } })`). |
 
-Server functions cover bootstrap, CSV upload, sample load, settings read/write, triage update, run fetch, and delete. `/settings` stores workspace thresholds in `data/settings.json`. Each new analysis snapshots those thresholds onto the run. Saved runs are not re-run or re-synthesized. Reports are `buildMarkdownReport` and `buildJsonReport`. Overall false-positive rate is `false_positive / (confirmed + false_positive)`. Until at least one anomaly is `confirmed` or `false_positive`, `computeFalsePositiveRate` returns `null`: `buildJsonReport` keeps that `null`, and the UI (`SummaryStats`) and `buildMarkdownReport` render it as `N/A`. Triage statuses are `unreviewed`, `confirmed`, `false_positive`, and `investigate`.
+Server functions cover bootstrap, CSV upload, sample load, settings read/write, triage update, historic overview, run fetch, and delete. `/` is the Overview dashboard. `/new-analysis` creates a run. `/settings` stores workspace thresholds in `data/app.db`. Each new analysis snapshots those thresholds onto the run. Saved runs are not re-run or re-synthesized. Reports are `buildMarkdownReport` and `buildJsonReport`. Overall false-positive rate is `false_positive / (confirmed + false_positive)`. Until at least one anomaly is `confirmed` or `false_positive`, `computeFalsePositiveRate` returns `null`: `buildJsonReport` keeps that `null`, and the UI (`SummaryStats`) and `buildMarkdownReport` render it as `N/A`. Triage statuses are `unreviewed`, `confirmed`, `false_positive`, and `investigate`.
 
 ### Explicit assumptions
 
@@ -149,11 +149,11 @@ Residual failure modes in v1:
 1. Behavior outside the four explicit rules is invisible. Slow drain patterns and geographic impossible travel are examples.
 2. `hypotheses` are free-form interpretations. They are stored apart from `measured_facts` and each one includes `suggested_check`, but a plausible hypothesis can still be wrong if the operator skips that check.
 3. `abnormalHardCap` is a single global number. Cross-currency amounts are not FX-normalized, so a routine amount in one currency can look abnormal next to another.
-4. `data/runs/` is one JSON file per run on a single node, written with a temp file and rename. Concurrent multi-operator writes are out of scope.
+4. `data/app.db` is a single-node SQLite file. Concurrent multi-operator writes are out of scope.
 
 Production detection and monitoring:
 
 1. Track per-rule precision and false-positive rate from operator triage labels. Alert when any rule’s false-positive rate exceeds about 20%.
 2. Log verifier rejection rate, retry rate, and fallback rate as structured telemetry so a model or prompt change shows up as a regression.
 3. Keep a versioned golden dataset of labeled true anomalies and benign edge cases, and run it in CI whenever rules or prompts change. The three files in `samples/` are the demo seed for that set.
-4. Replace `data/runs/` with Postgres or SQLite plus an audit-log table, and add latency, token usage, and error-code metrics behind the existing `RunStore` interface (`createRunStore`).
+4. Move `data/app.db` to Postgres, and add latency, token usage, and error-code metrics behind the existing `RunStore` interface (`createRunStore`).

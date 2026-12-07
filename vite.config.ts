@@ -22,6 +22,6 @@ export default {
     tsconfigPaths: true,
   },
   server: {
-    open: true,
+    open: process.env.PLAYWRIGHT !== "true",
   },
 };

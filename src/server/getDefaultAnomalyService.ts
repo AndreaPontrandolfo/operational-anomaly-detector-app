@@ -42,7 +42,7 @@ export const getDefaultAnomalyService = (): AnomalyService => {
   if (singleton === undefined) {
     loadLocalEnvFile();
     const env = getServerEnv();
-    const database = createDatabase();
+    const database = createDatabase(env.databasePath);
 
     singleton = createAnomalyService({
       env,

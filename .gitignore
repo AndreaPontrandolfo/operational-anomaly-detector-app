@@ -9,6 +9,8 @@ dist/
 .nitro/
 coverage/
 *.tsbuildinfo
+playwright-report/
+test-results/
 
 # Local runtime data & secrets
 data/*.db

@@ -1,6 +1,7 @@
 const defaultGeminiModel = "gemini-2.5-flash";
 
 export interface ServerEnv {
+  databasePath: string | undefined;
   demoMode: "auto" | "true";
   geminiApiKey: string | undefined;
   geminiModel: string;
@@ -35,6 +36,7 @@ export const getServerEnv = (
   const geminiApiKey = readTrimmed(rawEnv.GEMINI_API_KEY);
 
   return {
+    databasePath: readTrimmed(rawEnv.DATABASE_PATH),
     demoMode: readDemoMode(rawEnv.DEMO_MODE),
     geminiApiKey,
     geminiModel: readTrimmed(rawEnv.GEMINI_MODEL) ?? defaultGeminiModel,

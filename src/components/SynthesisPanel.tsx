@@ -112,24 +112,6 @@ export const SynthesisPanel = ({
           )}
         </Stack>
         <Stack gap="xs">
-          <Title order={3} size="h5">
-            Data Limitations
-          </Title>
-          {synthesisContent.data_limitations.length === 0 ? (
-            <Text c="dimmed" size="sm">
-              No data limitations were recorded.
-            </Text>
-          ) : (
-            synthesisContent.data_limitations.map((limitation) => {
-              return (
-                <Text key={limitation} size="sm">
-                  {limitation}
-                </Text>
-              );
-            })
-          )}
-        </Stack>
-        <Stack gap="xs">
           <Title order={4}>Verification Audit</Title>
           <DataList orientation="vertical" size="md">
             <DataList.Item>

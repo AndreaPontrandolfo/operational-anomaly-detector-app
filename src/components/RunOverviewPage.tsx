@@ -29,9 +29,7 @@ const renderVerifiedFacts = (
   return (
     <Paper withBorder p="md" radius="md">
       <Stack gap="sm">
-        <Title order={2} size="h4">
-          Verified Facts
-        </Title>
+        <Title order={3}>Verified Facts</Title>
         {facts.length === 0 ? (
           <Text c="dimmed" size="sm">
             No verified facts were recorded.
@@ -39,16 +37,19 @@ const renderVerifiedFacts = (
         ) : (
           facts.map((fact) => {
             return (
-              <Stack
+              <Paper
+                withBorder
+                p="xs"
                 key={`${fact.statement}::${fact.anomaly_ids.join(",")}`}
-                gap={6}
               >
-                <Text size="sm">{fact.statement}</Text>
-                <AnomalyBadgeList
-                  anomalyIds={fact.anomaly_ids}
-                  onSelectAnomaly={onSelectAnomaly}
-                />
-              </Stack>
+                <Stack gap={6}>
+                  <AnomalyBadgeList
+                    anomalyIds={fact.anomaly_ids}
+                    onSelectAnomaly={onSelectAnomaly}
+                  />
+                  <Text>{fact.statement}</Text>
+                </Stack>
+              </Paper>
             );
           })
         )}
@@ -81,7 +82,6 @@ export const RunOverviewPage = ({
       <SummaryStats loading={false} run={run} />
       <RunRulesSummary thresholds={thresholds} />
       <AnomalyCharts run={run} />
-      <DataQualityPanel dataQuality={dataQuality} />
       <SimpleGrid cols={{ base: 1, lg: 2 }}>
         {renderVerifiedFacts(measuredFacts, onSelectAnomaly)}
         <AppErrorBoundary>
@@ -92,6 +92,9 @@ export const RunOverviewPage = ({
           />
         </AppErrorBoundary>
       </SimpleGrid>
+      <AppErrorBoundary>
+        <DataQualityPanel dataQuality={dataQuality} />
+      </AppErrorBoundary>
       <Paper withBorder p="sm" radius="md">
         <Stack gap="sm">
           <Title order={2} size="h4">

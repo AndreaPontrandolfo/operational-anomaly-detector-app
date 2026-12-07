@@ -426,4 +426,54 @@ describe("verifySynthesis", () => {
     expect(present.violations).toStrictEqual([]);
     expect(present.passed).toBeTruthy();
   });
+
+  test("allows a grounded malformed-rows fact with empty anomaly ids", () => {
+    const context: SynthesisContext = {
+      anomalies: [
+        buildAnomaly({
+          id: "ANM-001",
+          measuredValue: 2,
+          rule: "REPEATED_FAILURES",
+          severity: "medium",
+          thresholdValue: 4,
+          unit: "failures",
+        }),
+      ],
+      dataQuality: buildDataQuality({
+        malformedCount: 4,
+        totalRows: 10,
+        validRows: 6,
+      }),
+      runName: "Malformed rows fact fixture",
+      thresholds: numberThresholds,
+    };
+
+    const result = verifySynthesis(
+      {
+        data_limitations: ["4 malformed rows were excluded."],
+        hypotheses: [
+          {
+            hypothesis: "A retry loop may explain the failures.",
+            related_anomaly_ids: ["ANM-001"],
+            suggested_check: "Review the failed events on account ACC-1004.",
+          },
+        ],
+        measured_facts: [
+          {
+            anomaly_ids: [],
+            statement:
+              "4 of 10 rows were malformed and excluded (6 valid rows analyzed).",
+          },
+          {
+            anomaly_ids: ["ANM-001"],
+            statement: "REPEATED_FAILURES flagged 1 anomaly.",
+          },
+        ],
+      },
+      context,
+    );
+
+    expect(result.violations).toStrictEqual([]);
+    expect(result.passed).toBeTruthy();
+  });
 });

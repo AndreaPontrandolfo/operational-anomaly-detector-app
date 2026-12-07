@@ -59,7 +59,7 @@ export const SummaryStats = ({
               </DataList.ItemValue>
             </DataList.Item>
             <DataList.Item>
-              <DataList.ItemLabel>Data Quality Issues</DataList.ItemLabel>
+              <DataList.ItemLabel>Malformed Rows</DataList.ItemLabel>
               <DataList.ItemValue>
                 {formatCount(run.dataQuality.malformedCount)}
               </DataList.ItemValue>

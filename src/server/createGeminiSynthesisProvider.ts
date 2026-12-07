@@ -153,7 +153,7 @@ const buildContents = (
     "Use only the structured run JSON below. Do not use raw CSV and do not invent counts, amounts, or anomaly ids.",
     "Keep measured_facts descriptive and concise. Do not repeat configured threshold lists or enumerate malformed-row reasons in measured_facts.",
     "Put causal or speculative language only in hypotheses, grouped by pattern rather than repeating the same hypothesis per anomaly.",
-    "If malformedCount is greater than zero, data_limitations must mention the excluded malformed rows.",
+    "If malformedCount is greater than zero, include one concise malformed-rows summary fact in measured_facts (with empty anomaly_ids) and mention the excluded malformed rows in data_limitations.",
     `The run contains ${String(context.anomalies.length)} anomalies. The anomalies array includes the top ${String(payload.anomalies.length)} by severity, and dataQuality totals stay complete.`,
     JSON.stringify(payload),
   ];

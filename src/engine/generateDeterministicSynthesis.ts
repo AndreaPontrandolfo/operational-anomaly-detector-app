@@ -124,11 +124,22 @@ const buildDataLimitations = (
   return limitations;
 };
 
+const buildMalformedFact = (
+  dataQuality: SynthesisContext["dataQuality"],
+): MeasuredFact => {
+  const subject = dataQuality.malformedCount === 1 ? "row was" : "rows were";
+
+  return {
+    anomaly_ids: [],
+    statement: `${String(dataQuality.malformedCount)} of ${String(dataQuality.totalRows)} ${subject} malformed and excluded (${String(dataQuality.validRows)} valid rows analyzed).`,
+  };
+};
+
 export const generateDeterministicSynthesis = (
   context: SynthesisContext,
 ): SynthesisContent => {
   const { anomalies, dataQuality, runName } = context;
-  const measuredFacts: MeasuredFact[] =
+  const anomalyFacts: MeasuredFact[] =
     anomalies.length === 0
       ? [
           {
@@ -139,6 +150,10 @@ export const generateDeterministicSynthesis = (
       : groupAnomaliesByRule(anomalies).map(([rule, ruleAnomalies]) =>
           buildRuleFact(rule, ruleAnomalies),
         );
+  const measuredFacts: MeasuredFact[] =
+    dataQuality.malformedCount > 0
+      ? [buildMalformedFact(dataQuality), ...anomalyFacts]
+      : anomalyFacts;
 
   return {
     data_limitations: buildDataLimitations(dataQuality, runName),

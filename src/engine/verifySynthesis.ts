@@ -363,6 +363,17 @@ const collectCausalLanguage = (
   );
 };
 
+const isMalformedRowsFact = (
+  statement: string,
+  context: SynthesisContext,
+): boolean => {
+  return (
+    context.dataQuality.malformedCount > 0 &&
+    /\bmalformed\b/i.test(statement) &&
+    !/\banomal(?:y|ies)\b/i.test(statement)
+  );
+};
+
 const verifyMeasuredFact = (
   fact: SynthesisContent["measured_facts"][number],
   index: number,
@@ -374,7 +385,11 @@ const verifyMeasuredFact = (
   const statementField = `measured_facts[${String(index)}].statement`;
   const violations: VerificationViolation[] = [];
 
-  if (context.anomalies.length > 0 && fact.anomaly_ids.length === 0) {
+  if (
+    context.anomalies.length > 0 &&
+    fact.anomaly_ids.length === 0 &&
+    !isMalformedRowsFact(fact.statement, context)
+  ) {
     violations.push(
       buildViolation(
         "MISSING_ANOMALY_CITATION",

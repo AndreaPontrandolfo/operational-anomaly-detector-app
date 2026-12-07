@@ -312,8 +312,13 @@ const expectVerifiedSynthesis = (context: SynthesisContext): void => {
     return;
   }
 
+  const anomalyFacts =
+    context.dataQuality.malformedCount > 0
+      ? content.measured_facts.slice(1)
+      : content.measured_facts;
+
   expect(
-    content.measured_facts.every((fact) => fact.anomaly_ids.length > 0),
+    anomalyFacts.every((fact) => fact.anomaly_ids.length > 0),
   ).toBeTruthy();
 
   for (const anomaly of context.anomalies) {
@@ -368,6 +373,11 @@ describe("generateDeterministicSynthesis", () => {
         fact.statement.includes("Configured thresholds include"),
       ),
     ).toBeFalsy();
+    expect(content.measured_facts[0]).toStrictEqual({
+      anomaly_ids: [],
+      statement:
+        "4 of 30 rows were malformed and excluded (26 valid rows analyzed).",
+    });
     expect(content.data_limitations).toContain(
       "Malformed-row reasons: invalid_timestamp (3), missing_currency (2).",
     );
@@ -396,8 +406,9 @@ describe("generateDeterministicSynthesis", () => {
 
     const content = generateDeterministicSynthesis(multiContext);
 
-    expect(content.measured_facts).toHaveLength(2);
-    expect(content.measured_facts[0]?.anomaly_ids).toStrictEqual([
+    expect(content.measured_facts).toHaveLength(3);
+    expect(content.measured_facts[0]?.anomaly_ids).toStrictEqual([]);
+    expect(content.measured_facts[1]?.anomaly_ids).toStrictEqual([
       "ANM-001",
       "ANM-003",
     ]);

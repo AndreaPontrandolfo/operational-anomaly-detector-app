@@ -1,39 +1,24 @@
+import { DataTable, type DataTableSortStatus } from "mantine-datatable";
 import { type ReactElement, useState } from "react";
 import {
-  Alert,
-  Button,
-  Collapse,
+  Badge,
+  Group,
+  MultiSelect,
   Paper,
-  ScrollArea,
   Stack,
-  Table,
   Text,
+  TextInput,
+  Title,
 } from "@mantine/core";
-import type { DataQualityReport } from "@/engine/schemas";
+import type { DataQualityReport, MalformedRow } from "@/engine/schemas";
 
 interface DataQualityPanelProps {
   dataQuality: DataQualityReport;
 }
 
-const formatIssueCounts = (
-  counts: DataQualityReport["issueCountsByReason"],
-): string => {
-  const entries = Object.entries(counts).toSorted(([left], [right]) =>
-    left.localeCompare(right),
-  );
+const pageSize = 10;
 
-  if (entries.length === 0) {
-    return "No reason codes were recorded.";
-  }
-
-  return entries
-    .map(([reason, count]) => `${reason}: ${String(count)}`)
-    .join(" · ");
-};
-
-const formatRawFields = (
-  raw: DataQualityReport["malformedRows"][number]["raw"],
-): string => {
+const formatRawFields = (raw: MalformedRow["raw"]): string => {
   const entries = Object.entries(raw).toSorted(([left], [right]) =>
     left.localeCompare(right),
   );
@@ -45,76 +30,188 @@ const formatRawFields = (
   return entries.map(([key, value]) => `${key}=${value}`).join(", ");
 };
 
+const compareRows = (
+  left: MalformedRow,
+  right: MalformedRow,
+  accessor: string,
+): number => {
+  if (accessor === "reasons") {
+    return left.reasons.join(", ").localeCompare(right.reasons.join(", "));
+  }
+
+  return left.lineNumber - right.lineNumber;
+};
+
 export const DataQualityPanel = ({
   dataQuality,
 }: DataQualityPanelProps): ReactElement => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [selectedReasons, setSelectedReasons] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [sortStatus, setSortStatus] = useState<
+    DataTableSortStatus<MalformedRow>
+  >({
+    columnAccessor: "lineNumber",
+    direction: "asc",
+  });
 
-  if (dataQuality.malformedCount === 0) {
-    return (
-      <Paper withBorder p="md" radius="md">
-        <Text c="green" size="sm">
-          Data quality checks passed.{" "}
-          {dataQuality.validRows.toLocaleString("en-US")} valid rows and 0
-          malformed rows.
-        </Text>
-      </Paper>
-    );
-  }
+  const reasonOptions = Object.entries(dataQuality.issueCountsByReason)
+    .toSorted(([left], [right]) => left.localeCompare(right))
+    .map(([reason, count]) => {
+      return {
+        label: `${reason} (${String(count)})`,
+        value: reason,
+      };
+    });
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filtered = dataQuality.malformedRows.filter((row) => {
+    if (
+      selectedReasons.length > 0 &&
+      !row.reasons.some((reason) => selectedReasons.includes(reason))
+    ) {
+      return false;
+    }
+
+    if (normalizedQuery.length === 0) {
+      return true;
+    }
+
+    const haystack = [
+      String(row.lineNumber),
+      ...row.reasons,
+      formatRawFields(row.raw),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(normalizedQuery);
+  });
+
+  const sorted = filtered.toSorted((left, right) => {
+    const result = compareRows(left, right, sortStatus.columnAccessor);
+
+    return sortStatus.direction === "desc" ? -result : result;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const start = (currentPage - 1) * pageSize;
+  const pageRecords = sorted.slice(start, start + pageSize);
+
+  const summaryText =
+    dataQuality.malformedCount === 0
+      ? `All ${dataQuality.totalRows.toLocaleString("en-US")} rows passed validation.`
+      : `${dataQuality.malformedCount.toLocaleString("en-US")} of ${dataQuality.totalRows.toLocaleString("en-US")} rows were malformed (${dataQuality.validRows.toLocaleString("en-US")} valid).`;
 
   return (
-    <Alert color="yellow" title="Data quality issues" variant="light">
+    <Paper withBorder p="sm" radius="md">
       <Stack gap="sm">
-        <Text size="sm">
-          {`${dataQuality.malformedCount.toLocaleString("en-US")} of ${dataQuality.totalRows.toLocaleString("en-US")} rows were malformed (${dataQuality.validRows.toLocaleString("en-US")} valid).`}
-        </Text>
-        <Text size="sm">
-          {formatIssueCounts(dataQuality.issueCountsByReason)}
-        </Text>
-        <Button
-          size="compact-sm"
-          variant="subtle"
-          onClick={() => {
-            setIsOpen((current) => !current);
-          }}
-        >
-          {isOpen ? "Hide malformed rows" : "Show malformed rows"}
-        </Button>
-        <Collapse expanded={isOpen}>
-          <ScrollArea>
-            <Table highlightOnHover striped>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>CSV line</Table.Th>
-                  <Table.Th>Reasons</Table.Th>
-                  <Table.Th>Raw fields</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {dataQuality.malformedRows.map((row) => {
-                  return (
-                    <Table.Tr key={row.lineNumber}>
-                      <Table.Td>{row.lineNumber}</Table.Td>
-                      <Table.Td>{row.reasons.join("; ")}</Table.Td>
-                      <Table.Td>
-                        <Text
-                          size="xs"
-                          style={{
-                            overflowWrap: "anywhere",
-                            whiteSpace: "normal",
-                          }}
+        <Group align="center" justify="space-between">
+          <Title order={2} size="h4">
+            Malformed Rows
+          </Title>
+          <Text c="dimmed" size="sm">
+            {summaryText}
+          </Text>
+        </Group>
+        {dataQuality.malformedRows.length === 0 ? null : (
+          <Group grow align="flex-end">
+            <MultiSelect
+              clearable
+              data={reasonOptions}
+              label="Reason"
+              placeholder="All reasons"
+              value={selectedReasons}
+              onChange={(value) => {
+                setSelectedReasons(value);
+                setPage(1);
+              }}
+            />
+            <TextInput
+              aria-label="Search malformed rows"
+              label="Search"
+              placeholder="CSV line, reason, or raw field"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                setPage(1);
+              }}
+            />
+          </Group>
+        )}
+        <DataTable
+          highlightOnHover
+          striped
+          withTableBorder
+          borderRadius="md"
+          idAccessor="lineNumber"
+          minHeight={140}
+          page={currentPage}
+          records={pageRecords}
+          recordsPerPage={pageSize}
+          sortStatus={sortStatus}
+          totalRecords={sorted.length}
+          noRecordsText={
+            dataQuality.malformedRows.length === 0
+              ? "No malformed rows were found in this run."
+              : "No malformed rows match the current filters."
+          }
+          columns={[
+            {
+              accessor: "lineNumber",
+              sortable: true,
+              title: "CSV Line",
+              width: 110,
+            },
+            {
+              accessor: "reasons",
+              noWrap: true,
+              render: (row) => {
+                return (
+                  <Group gap={6} wrap="wrap">
+                    {row.reasons.map((reason) => {
+                      return (
+                        <Badge
+                          key={reason}
+                          color="yellow"
+                          styles={{ label: { overflow: "visible" } }}
+                          variant="light"
                         >
-                          {formatRawFields(row.raw)}
-                        </Text>
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
-              </Table.Tbody>
-            </Table>
-          </ScrollArea>
-        </Collapse>
+                          {reason}
+                        </Badge>
+                      );
+                    })}
+                  </Group>
+                );
+              },
+              sortable: true,
+              title: "Reasons",
+              width: 220,
+            },
+            {
+              accessor: "raw",
+              render: (row) => {
+                return (
+                  <Text
+                    ff="monospace"
+                    size="xs"
+                    style={{
+                      overflowWrap: "anywhere",
+                      whiteSpace: "normal",
+                    }}
+                  >
+                    {formatRawFields(row.raw)}
+                  </Text>
+                );
+              },
+              title: "Raw Fields",
+            },
+          ]}
+          onPageChange={setPage}
+          onSortStatusChange={setSortStatus}
+        />
       </Stack>
-    </Alert>
+    </Paper>
   );
 };

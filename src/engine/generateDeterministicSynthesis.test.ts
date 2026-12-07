@@ -363,12 +363,44 @@ describe("generateDeterministicSynthesis", () => {
     expect(context.dataQuality.malformedCount).toBe(4);
     expect(context.dataQuality.malformedRows).toHaveLength(4);
     expect(context.anomalies.length).toBeGreaterThan(0);
-    expect(content.measured_facts.map((fact) => fact.statement)).toStrictEqual(
-      expect.arrayContaining([
-        "Malformed-row reason invalid_timestamp was counted 3 times.",
-        "Malformed-row reason missing_currency was counted 2 times.",
-      ]),
+    expect(
+      content.measured_facts.some((fact) =>
+        fact.statement.includes("Configured thresholds include"),
+      ),
+    ).toBeFalsy();
+    expect(content.data_limitations).toContain(
+      "Malformed-row reasons: invalid_timestamp (3), missing_currency (2).",
     );
+    expect(content.hypotheses).toHaveLength(2);
     expectVerifiedSynthesis(context);
+  });
+
+  test("groups deterministic hypotheses by rule instead of repeating per anomaly", () => {
+    const context = corruptedFeed();
+    const extraDuplicate = buildAnomaly({
+      accountId: "ACC-1009",
+      eventIds: ["EVT-320", "EVT-321"],
+      id: "ANM-003",
+      measuredValue: 2,
+      rowNumbers: [24, 25],
+      rule: "DUPLICATE_TRANSACTION",
+      severity: "high",
+      thresholdValue: 60,
+      timestamp: "2026-03-03T10:01:00.000Z",
+      unit: "events",
+    });
+    const multiContext: SynthesisContext = {
+      ...context,
+      anomalies: [...context.anomalies, extraDuplicate],
+    };
+
+    const content = generateDeterministicSynthesis(multiContext);
+
+    expect(content.hypotheses).toHaveLength(2);
+    expect(content.hypotheses[0]?.related_anomaly_ids).toStrictEqual([
+      "ANM-001",
+      "ANM-003",
+    ]);
+    expectVerifiedSynthesis(multiContext);
   });
 });

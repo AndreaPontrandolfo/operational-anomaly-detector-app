@@ -151,7 +151,8 @@ const buildContents = (
   const lines = [
     "Write an operational anomaly synthesis as JSON matching the response schema.",
     "Use only the structured run JSON below. Do not use raw CSV and do not invent counts, amounts, or anomaly ids.",
-    "Keep measured_facts descriptive. Put causal or speculative language only in hypotheses.",
+    "Keep measured_facts descriptive and concise. Do not repeat configured threshold lists or enumerate malformed-row reasons in measured_facts.",
+    "Put causal or speculative language only in hypotheses, grouped by pattern rather than repeating the same hypothesis per anomaly.",
     "If malformedCount is greater than zero, data_limitations must mention the excluded malformed rows.",
     `The run contains ${String(context.anomalies.length)} anomalies. The anomalies array includes the top ${String(payload.anomalies.length)} by severity, and dataQuality totals stay complete.`,
     JSON.stringify(payload),

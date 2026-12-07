@@ -36,10 +36,6 @@ const hypothesisCopy: Record<
   },
 };
 
-const citedAnomalyIds = (anomalies: readonly Anomaly[]): string[] => {
-  return anomalies.map((anomaly) => anomaly.id);
-};
-
 const formatRows = (rowNumbers: readonly number[]): string => {
   if (rowNumbers.length === 0) {
     return "0 rows";
@@ -59,68 +55,80 @@ const buildAnomalyFact = (anomaly: Anomaly): MeasuredFact => {
   };
 };
 
-const buildThresholdFact = (
-  context: SynthesisContext,
-  anomalyIds: readonly string[],
-): MeasuredFact => {
-  const { thresholds } = context;
+const buildGroupedHypotheses = (
+  anomalies: readonly Anomaly[],
+): SynthesisContent["hypotheses"] => {
+  if (anomalies.length === 0) {
+    return [
+      {
+        hypothesis: "No configured rule threshold was crossed in this run.",
+        related_anomaly_ids: [],
+        suggested_check:
+          "Confirm the sample window and threshold settings cover the period you expected to monitor.",
+      },
+    ];
+  }
 
-  return {
-    anomaly_ids: [...anomalyIds],
-    statement: `Configured thresholds include abnormal hard cap ${String(thresholds.abnormalHardCap)}, duplicate window ${String(thresholds.duplicateWindowSeconds)}, event window ${String(thresholds.eventWindowMinutes)}, failure window ${String(thresholds.failureWindowMinutes)}, MAD multiplier ${String(thresholds.madMultiplier)}, max events ${String(thresholds.maxEventsInWindow)}, min failures ${String(thresholds.minFailuresInWindow)}, and min sample size ${String(thresholds.minSampleSize)}.`,
-  };
+  const idsByRule = new Map<RuleId, string[]>();
+
+  for (const anomaly of anomalies) {
+    const existing = idsByRule.get(anomaly.rule);
+
+    if (existing === undefined) {
+      idsByRule.set(anomaly.rule, [anomaly.id]);
+    } else {
+      existing.push(anomaly.id);
+    }
+  }
+
+  return [...idsByRule.entries()].map(([rule, anomalyIds]) => {
+    return {
+      hypothesis: hypothesisCopy[rule].hypothesis,
+      related_anomaly_ids: anomalyIds,
+      suggested_check: hypothesisCopy[rule].suggested_check,
+    };
+  });
+};
+
+const buildDataLimitations = (
+  dataQuality: SynthesisContext["dataQuality"],
+  runName: string,
+): string[] => {
+  const limitations = [
+    `${String(dataQuality.malformedCount)} malformed rows were excluded for ${runName}.`,
+  ];
+  const reasonEntries = Object.entries(
+    dataQuality.issueCountsByReason,
+  ).toSorted(([left], [right]) => left.localeCompare(right));
+
+  if (reasonEntries.length > 0) {
+    const breakdown = reasonEntries
+      .map(([reason, count]) => `${reason} (${String(count)})`)
+      .join(", ");
+
+    limitations.push(`Malformed-row reasons: ${breakdown}.`);
+  }
+
+  return limitations;
 };
 
 export const generateDeterministicSynthesis = (
   context: SynthesisContext,
 ): SynthesisContent => {
   const { anomalies, dataQuality, runName } = context;
-  const anomalyIds = citedAnomalyIds(anomalies);
-  const measuredFacts: MeasuredFact[] = [
-    {
-      anomaly_ids: anomalyIds,
-      statement: `Detected ${String(anomalies.length)} anomalies across ${String(dataQuality.validRows)} valid rows out of ${String(dataQuality.totalRows)} total rows.`,
-    },
-    buildThresholdFact(context, anomalyIds),
-  ];
-  const reasonEntries = Object.entries(
-    dataQuality.issueCountsByReason,
-  ).toSorted(([left], [right]) => left.localeCompare(right));
-
-  for (const [reason, count] of reasonEntries) {
-    measuredFacts.push({
-      anomaly_ids: [...anomalyIds],
-      statement: `Malformed-row reason ${reason} was counted ${String(count)} times.`,
-    });
-  }
-
-  for (const anomaly of anomalies) {
-    measuredFacts.push(buildAnomalyFact(anomaly));
-  }
-
-  const hypotheses =
+  const measuredFacts: MeasuredFact[] =
     anomalies.length === 0
       ? [
           {
-            hypothesis: "No configured rule threshold was crossed in this run.",
-            related_anomaly_ids: [],
-            suggested_check:
-              "Confirm the sample window and threshold settings cover the period you expected to monitor.",
+            anomaly_ids: [],
+            statement: `Detected 0 anomalies across ${String(dataQuality.validRows)} valid rows out of ${String(dataQuality.totalRows)} total rows.`,
           },
         ]
-      : anomalies.map((anomaly) => {
-          return {
-            hypothesis: hypothesisCopy[anomaly.rule].hypothesis,
-            related_anomaly_ids: [anomaly.id],
-            suggested_check: hypothesisCopy[anomaly.rule].suggested_check,
-          };
-        });
+      : anomalies.map((anomaly) => buildAnomalyFact(anomaly));
 
   return {
-    data_limitations: [
-      `${String(dataQuality.malformedCount)} malformed rows were excluded for ${runName}.`,
-    ],
-    hypotheses,
+    data_limitations: buildDataLimitations(dataQuality, runName),
+    hypotheses: buildGroupedHypotheses(anomalies),
     measured_facts: measuredFacts,
   };
 };

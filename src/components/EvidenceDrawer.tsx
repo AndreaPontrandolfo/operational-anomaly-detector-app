@@ -13,6 +13,7 @@ import {
 } from "@mantine/core";
 import type {
   Anomaly,
+  MeasuredFact,
   RuleId,
   Severity,
   TriageEntry,
@@ -21,6 +22,7 @@ import type {
 
 interface EvidenceDrawerProps {
   anomaly: Anomaly | null;
+  measuredFacts: readonly MeasuredFact[];
   onClose: () => void;
   onSave: (status: TriageStatus, note: string) => void;
   opened: boolean;
@@ -85,6 +87,7 @@ const optionalText = (value: string | undefined): string => {
 
 export const EvidenceDrawer = ({
   anomaly,
+  measuredFacts,
   onClose,
   onSave,
   opened,
@@ -125,6 +128,20 @@ export const EvidenceDrawer = ({
             {anomaly.timestampStart} → {anomaly.timestampEnd}
           </Text>
           <Text size="sm">CSV lines: {anomaly.rowNumbers.join(", ")}</Text>
+          {measuredFacts.length === 0 ? null : (
+            <Stack gap={4}>
+              <Title order={3} size="h5">
+                Verified facts
+              </Title>
+              {measuredFacts.map((fact) => {
+                return (
+                  <Text key={fact.statement} size="sm">
+                    {fact.statement}
+                  </Text>
+                );
+              })}
+            </Stack>
+          )}
           <Title order={3} size="h5">
             Evidence rows
           </Title>

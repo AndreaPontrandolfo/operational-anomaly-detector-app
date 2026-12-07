@@ -12,11 +12,10 @@ import {
 import { IconDownload } from "@tabler/icons-react";
 import { buildJsonReport } from "@/engine/buildJsonReport";
 import { buildMarkdownReport } from "@/engine/buildMarkdownReport";
-import type { AnalysisRun, SynthesisAudit } from "@/engine/schemas";
+import type { AnalysisRun } from "@/engine/schemas";
 
 interface AppLayoutProps {
   children: ReactNode;
-  configuredAiMode: SynthesisAudit["mode"] | null;
   navbar: ReactNode;
   navbarOpened: boolean;
   onNavbarToggle: () => void;
@@ -110,7 +109,7 @@ export const AppLayout = ({
             )}
             {run === null ? null : (
               <Badge
-                color={run.source === "sample" ? "teal" : "gray"}
+                color="gray"
                 variant="light"
                 visibleFrom="sm"
               >

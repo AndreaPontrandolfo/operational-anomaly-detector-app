@@ -3,11 +3,13 @@ import { type ReactElement, useState } from "react";
 import { ActionIcon, Anchor, Badge } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import { HistoryRunDownloadMenu } from "@/components/HistoryRunDownloadMenu";
 import type { RunSummary } from "@/engine/schemas";
 
 interface HistoryRunsTableProps {
   busy: boolean;
   onDeleteRun: (runId: string) => void;
+  onError: (message: string) => void;
   pendingDeleteId: string | null;
   runs: readonly RunSummary[];
 }
@@ -52,6 +54,7 @@ const formatFalsePositiveRate = (
 export const HistoryRunsTable = ({
   busy,
   onDeleteRun,
+  onError,
   pendingDeleteId,
   runs,
 }: HistoryRunsTableProps): ReactElement => {
@@ -120,8 +123,17 @@ export const HistoryRunsTable = ({
           render: (run) => formatFalsePositiveRate(run.falsePositiveRate),
         },
         {
-          accessor: "actions",
-          title: "",
+          accessor: "download",
+          title: "Download",
+          textAlign: "center",
+          render: (run) => (
+            <HistoryRunDownloadMenu run={run} onError={onError} />
+          ),
+        },
+        {
+          accessor: "delete",
+          title: "Delete",
+          textAlign: "center",
           render: (run) => {
             return (
               <ActionIcon

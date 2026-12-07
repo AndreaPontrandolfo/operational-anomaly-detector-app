@@ -120,6 +120,7 @@ const HistoryRoutePage = (): ReactElement => {
             pendingDeleteId={pendingDeleteId}
             runs={runs}
             onDeleteRun={handleDeleteRun}
+            onError={setError}
           />
         )}
       </Stack>

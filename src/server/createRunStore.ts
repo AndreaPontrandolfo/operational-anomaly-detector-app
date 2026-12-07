@@ -23,8 +23,8 @@ interface RunSummaryRow {
   created_at: string;
   false_positive_rate: number | null;
   id: string;
+  malformed_count: number;
   name: string;
-  quarantined_count: number;
   sample_id: string | null;
   source: string;
   total_rows: number;
@@ -58,8 +58,8 @@ const toSummary = (row: RunSummaryRow): RunSummary => {
     createdAt: row.created_at,
     falsePositiveRate: row.false_positive_rate,
     id: row.id,
+    malformedCount: row.malformed_count,
     name: row.name,
-    quarantinedCount: row.quarantined_count,
     ...(row.sample_id === null ? {} : { sampleId: row.sample_id }),
     source: row.source,
     totalRows: row.total_rows,
@@ -93,7 +93,7 @@ export const createRunStore = (
       created_at,
       updated_at,
       total_rows,
-      quarantined_count,
+      malformed_count,
       anomaly_count,
       ai_mode,
       false_positive_rate
@@ -118,7 +118,7 @@ export const createRunStore = (
       created_at,
       updated_at,
       total_rows,
-      quarantined_count,
+      malformed_count,
       anomaly_count,
       ai_mode,
       false_positive_rate,
@@ -131,7 +131,7 @@ export const createRunStore = (
       created_at = excluded.created_at,
       updated_at = excluded.updated_at,
       total_rows = excluded.total_rows,
-      quarantined_count = excluded.quarantined_count,
+      malformed_count = excluded.malformed_count,
       anomaly_count = excluded.anomaly_count,
       ai_mode = excluded.ai_mode,
       false_positive_rate = excluded.false_positive_rate,
@@ -189,7 +189,7 @@ export const createRunStore = (
         stored.createdAt,
         stored.updatedAt,
         stored.dataQuality.totalRows,
-        stored.dataQuality.quarantinedCount,
+        stored.dataQuality.malformedCount,
         stored.anomalies.length,
         stored.synthesis.audit.mode,
         falsePositiveRate,

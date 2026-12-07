@@ -31,8 +31,8 @@ export const AnomalyCharts = ({ run }: AnomalyChartsProps): ReactElement => {
     return {
       confirmed: item.confirmed,
       falsePositive: item.falsePositive,
-      investigate: item.investigate,
       rule: ruleLabels[item.rule],
+      underScrutiny: item.underScrutiny,
       unreviewed: item.unreviewed,
     };
   });
@@ -93,7 +93,11 @@ export const AnomalyCharts = ({ run }: AnomalyChartsProps): ReactElement => {
                   label: "False Positive",
                   name: "falsePositive",
                 },
-                { color: "yellow", label: "Investigate", name: "investigate" },
+                {
+                  color: "yellow",
+                  label: "Under scrutiny",
+                  name: "underScrutiny",
+                },
                 { color: "gray", label: "Unreviewed", name: "unreviewed" },
               ]}
             />

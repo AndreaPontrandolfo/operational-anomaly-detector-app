@@ -89,7 +89,7 @@ const buildNumericAllowlist = (context: SynthesisContext): Set<number> => {
   const counts: number[] = [
     dataQuality.totalRows,
     dataQuality.validRows,
-    dataQuality.quarantinedCount,
+    dataQuality.malformedCount,
     anomalies.length,
     ...Object.values(dataQuality.issueCountsByReason),
   ];
@@ -446,14 +446,14 @@ export const verifySynthesis = (
   }
 
   if (
-    context.dataQuality.quarantinedCount > 0 &&
+    context.dataQuality.malformedCount > 0 &&
     content.data_limitations.length === 0
   ) {
     violations.push(
       buildViolation(
         "MISSING_DATA_LIMITATION",
         "data_limitations",
-        "Data limitations must acknowledge quarantined rows when invalid records were excluded.",
+        "Data limitations must acknowledge malformed rows when invalid records were excluded.",
       ),
     );
   }

@@ -85,7 +85,7 @@ interface GeminiPromptPayload {
   anomalies: PromptAnomaly[];
   dataQuality: Pick<
     DataQualityReport,
-    "issueCountsByReason" | "quarantinedCount" | "totalRows" | "validRows"
+    "issueCountsByReason" | "malformedCount" | "totalRows" | "validRows"
   >;
   runName: string;
   thresholds: RuleThresholds;
@@ -134,7 +134,7 @@ const buildPromptPayload = (context: SynthesisContext): GeminiPromptPayload => {
     anomalies: selectPromptAnomalies(context.anomalies),
     dataQuality: {
       issueCountsByReason: context.dataQuality.issueCountsByReason,
-      quarantinedCount: context.dataQuality.quarantinedCount,
+      malformedCount: context.dataQuality.malformedCount,
       totalRows: context.dataQuality.totalRows,
       validRows: context.dataQuality.validRows,
     },
@@ -152,7 +152,7 @@ const buildContents = (
     "Write an operational anomaly synthesis as JSON matching the response schema.",
     "Use only the structured run JSON below. Do not use raw CSV and do not invent counts, amounts, or anomaly ids.",
     "Keep measured_facts descriptive. Put causal or speculative language only in hypotheses.",
-    "If quarantinedCount is greater than zero, data_limitations must mention the excluded rows.",
+    "If malformedCount is greater than zero, data_limitations must mention the excluded malformed rows.",
     `The run contains ${String(context.anomalies.length)} anomalies. The anomalies array includes the top ${String(payload.anomalies.length)} by severity, and dataQuality totals stay complete.`,
     JSON.stringify(payload),
   ];

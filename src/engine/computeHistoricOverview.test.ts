@@ -14,8 +14,8 @@ const buildRun = (
       detectedHeaders: ["event_id"],
       issueCountsByReason: {},
       mappedAliases: {},
-      quarantinedCount: 0,
-      quarantinedRows: [],
+      malformedCount: 0,
+      malformedRows: [],
       totalRows: 10,
       validRows: 10,
     },
@@ -33,7 +33,7 @@ const buildRun = (
         violationsCaught: [],
       },
       content: {
-        data_limitations: ["0 rows were quarantined."],
+        data_limitations: ["0 malformed rows were excluded."],
         hypotheses: [],
         measured_facts: [],
       },
@@ -51,7 +51,7 @@ describe("computeHistoricOverview", () => {
       overallFalsePositiveRate: null,
       runCount: 0,
       totalAnomalies: 0,
-      totalQuarantinedRows: 0,
+      totalMalformedRows: 0,
       totalRowsAnalyzed: 0,
       trends: [],
     });
@@ -84,8 +84,8 @@ describe("computeHistoricOverview", () => {
         detectedHeaders: ["event_id"],
         issueCountsByReason: {},
         mappedAliases: {},
-        quarantinedCount: 2,
-        quarantinedRows: [],
+        malformedCount: 2,
+        malformedRows: [],
         totalRows: 20,
         validRows: 18,
       },
@@ -107,7 +107,7 @@ describe("computeHistoricOverview", () => {
 
     expect(overview.runCount).toBe(2);
     expect(overview.totalRowsAnalyzed).toBe(30);
-    expect(overview.totalQuarantinedRows).toBe(2);
+    expect(overview.totalMalformedRows).toBe(2);
     expect(overview.totalAnomalies).toBe(1);
     expect(overview.overallFalsePositiveRate).toBe(1);
     expect(overview.trends.map((point) => point.label)).toStrictEqual([

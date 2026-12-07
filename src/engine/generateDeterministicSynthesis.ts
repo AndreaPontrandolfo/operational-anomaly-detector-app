@@ -90,7 +90,7 @@ export const generateDeterministicSynthesis = (
   for (const [reason, count] of reasonEntries) {
     measuredFacts.push({
       anomaly_ids: [...anomalyIds],
-      statement: `Quarantine reason ${reason} was counted ${String(count)} times.`,
+      statement: `Malformed-row reason ${reason} was counted ${String(count)} times.`,
     });
   }
 
@@ -118,7 +118,7 @@ export const generateDeterministicSynthesis = (
 
   return {
     data_limitations: [
-      `${String(dataQuality.quarantinedCount)} rows were quarantined for ${runName}.`,
+      `${String(dataQuality.malformedCount)} malformed rows were excluded for ${runName}.`,
     ],
     hypotheses,
     measured_facts: measuredFacts,

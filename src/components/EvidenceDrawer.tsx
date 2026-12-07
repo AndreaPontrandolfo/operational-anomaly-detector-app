@@ -51,7 +51,7 @@ const triageOptions = [
   { label: "Unreviewed", value: "unreviewed" },
   { label: "Confirmed", value: "confirmed" },
   { label: "False positive", value: "false_positive" },
-  { label: "Investigate", value: "investigate" },
+  { label: "Under scrutiny", value: "under_scrutiny" },
 ] as const satisfies readonly { label: string; value: TriageStatus }[];
 
 const isTriageStatus = (value: string): value is TriageStatus => {

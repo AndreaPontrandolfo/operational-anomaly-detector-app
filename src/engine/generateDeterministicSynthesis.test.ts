@@ -4,7 +4,7 @@ import {
   type Anomaly,
   type DataQualityReport,
   DEFAULT_THRESHOLDS,
-  type QuarantinedRow,
+  type MalformedRow,
   type RuleId,
   type Severity,
 } from "./schemas";
@@ -30,20 +30,20 @@ const headers = [
 
 interface DataQualityInput {
   issueCountsByReason?: DataQualityReport["issueCountsByReason"];
-  quarantinedRows?: readonly QuarantinedRow[];
+  malformedRows?: readonly MalformedRow[];
   totalRows: number;
   validRows: number;
 }
 
 const buildDataQuality = (input: DataQualityInput): DataQualityReport => {
-  const quarantinedRows = [...(input.quarantinedRows ?? [])];
+  const malformedRows = [...(input.malformedRows ?? [])];
 
   return {
     detectedHeaders: [...headers],
     issueCountsByReason: input.issueCountsByReason ?? {},
     mappedAliases: {},
-    quarantinedCount: quarantinedRows.length,
-    quarantinedRows,
+    malformedCount: malformedRows.length,
+    malformedRows,
     totalRows: input.totalRows,
     validRows: input.validRows,
   };
@@ -187,7 +187,7 @@ const incidentBurst = (): SynthesisContext => {
 };
 
 const corruptedFeed = (): SynthesisContext => {
-  const quarantinedRows: QuarantinedRow[] = [
+  const malformedRows: MalformedRow[] = [
     {
       lineNumber: 6,
       raw: {
@@ -270,7 +270,7 @@ const corruptedFeed = (): SynthesisContext => {
         invalid_timestamp: 3,
         missing_currency: 2,
       },
-      quarantinedRows,
+      malformedRows,
       totalRows: 30,
       validRows: 26,
     }),
@@ -289,7 +289,7 @@ const expectVerifiedSynthesis = (context: SynthesisContext): void => {
   expect(
     content.data_limitations.some((limitation) => {
       return limitation.includes(
-        `${String(context.dataQuality.quarantinedCount)} rows were quarantined`,
+        `${String(context.dataQuality.malformedCount)} malformed rows were excluded`,
       );
     }),
   ).toBeTruthy();
@@ -326,19 +326,19 @@ const expectVerifiedSynthesis = (context: SynthesisContext): void => {
 };
 
 describe("generateDeterministicSynthesis", () => {
-  test("clean baseline fixture has zero anomalies, zero quarantined rows, and passes verification", () => {
+  test("clean baseline fixture has zero anomalies, zero malformed rows, and passes verification", () => {
     const context = cleanBaseline();
 
     expect(context.anomalies).toHaveLength(0);
-    expect(context.dataQuality.quarantinedCount).toBe(0);
+    expect(context.dataQuality.malformedCount).toBe(0);
     expectVerifiedSynthesis(context);
   });
 
-  test("incident burst fixture covers all 4 rules with zero quarantined rows and passes verification", () => {
+  test("incident burst fixture covers all 4 rules with zero malformed rows and passes verification", () => {
     const context = incidentBurst();
     const content = generateDeterministicSynthesis(context);
 
-    expect(context.dataQuality.quarantinedCount).toBe(0);
+    expect(context.dataQuality.malformedCount).toBe(0);
     expect(context.anomalies.map((anomaly) => anomaly.rule)).toStrictEqual([
       "DUPLICATE_TRANSACTION",
       "ABNORMAL_TRANSACTION",
@@ -355,18 +355,18 @@ describe("generateDeterministicSynthesis", () => {
     expect(narrative).toContain("REPEATED_FAILURES");
   });
 
-  test("corrupted feed fixture keeps quarantined rows and anomalies grounded", () => {
+  test("corrupted feed fixture keeps malformed rows and anomalies grounded", () => {
     const context = corruptedFeed();
 
     const content = generateDeterministicSynthesis(context);
 
-    expect(context.dataQuality.quarantinedCount).toBe(4);
-    expect(context.dataQuality.quarantinedRows).toHaveLength(4);
+    expect(context.dataQuality.malformedCount).toBe(4);
+    expect(context.dataQuality.malformedRows).toHaveLength(4);
     expect(context.anomalies.length).toBeGreaterThan(0);
     expect(content.measured_facts.map((fact) => fact.statement)).toStrictEqual(
       expect.arrayContaining([
-        "Quarantine reason invalid_timestamp was counted 3 times.",
-        "Quarantine reason missing_currency was counted 2 times.",
+        "Malformed-row reason invalid_timestamp was counted 3 times.",
+        "Malformed-row reason missing_currency was counted 2 times.",
       ]),
     );
     expectVerifiedSynthesis(context);

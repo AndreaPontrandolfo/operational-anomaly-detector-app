@@ -538,7 +538,7 @@ describe("detectAnomalies", () => {
     const parsed = parseTransactionsCsv(readSample("clean_baseline.csv"));
 
     expect(parsed.dataQuality.validRows).toBeGreaterThanOrEqual(70);
-    expect(parsed.dataQuality.quarantinedCount).toBe(0);
+    expect(parsed.dataQuality.malformedCount).toBe(0);
     expect(detectAnomalies(parsed.transactions)).toHaveLength(0);
   });
 
@@ -548,7 +548,7 @@ describe("detectAnomalies", () => {
       detectAnomalies(parsed.transactions).map((anomaly) => anomaly.rule),
     );
 
-    expect(parsed.dataQuality.quarantinedCount).toBe(0);
+    expect(parsed.dataQuality.malformedCount).toBe(0);
     expect(rules).toStrictEqual(
       new Set([
         "DUPLICATE_TRANSACTION",
@@ -559,10 +559,10 @@ describe("detectAnomalies", () => {
     );
   });
 
-  test("corrupted_feed.csv quarantines malformed rows and still flags anomalies", () => {
+  test("corrupted_feed.csv records malformed rows and still flags anomalies", () => {
     const parsed = parseTransactionsCsv(readSample("corrupted_feed.csv"));
 
-    expect(parsed.dataQuality.quarantinedCount).toBeGreaterThanOrEqual(5);
+    expect(parsed.dataQuality.malformedCount).toBeGreaterThanOrEqual(5);
     expect(detectAnomalies(parsed.transactions).length).toBeGreaterThanOrEqual(
       2,
     );

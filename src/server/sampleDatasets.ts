@@ -21,8 +21,7 @@ const sampleDatasets: readonly SampleDatasetMeta[] = [
     label: "Incident Burst",
   },
   {
-    description:
-      "Valid transactions and anomalies mixed with malformed rows that are quarantined.",
+    description: "Valid transactions and anomalies mixed with malformed rows.",
     fileName: "corrupted_feed.csv",
     id: "corrupted_feed",
     label: "Corrupted Feed",

@@ -173,7 +173,7 @@ export const parseTransactionsCsv = (
   }
 
   const transactions: ParsedTransaction[] = [];
-  const quarantinedRows: DataQualityReport["quarantinedRows"] = [];
+  const malformedRows: DataQualityReport["malformedRows"] = [];
   const issueCountsByReason: Record<string, number> = {};
 
   for (const row of dataRows) {
@@ -229,16 +229,16 @@ export const parseTransactionsCsv = (
         continue;
       }
 
-      const quarantinedReasons: [string, ...string[]] = [
+      const malformedReasons: [string, ...string[]] = [
         firstReason,
         ...remainingReasons,
       ];
 
       incrementIssueCount(issueCountsByReason, reasons);
-      quarantinedRows.push({
+      malformedRows.push({
         lineNumber: row.info.lines,
         raw,
-        reasons: quarantinedReasons,
+        reasons: malformedReasons,
       });
 
       continue;
@@ -267,9 +267,9 @@ export const parseTransactionsCsv = (
   const dataQuality = DataQualityReportSchema.parse({
     detectedHeaders,
     issueCountsByReason,
+    malformedCount: malformedRows.length,
+    malformedRows,
     mappedAliases,
-    quarantinedCount: quarantinedRows.length,
-    quarantinedRows,
     totalRows: dataRows.length,
     validRows: transactions.length,
   });

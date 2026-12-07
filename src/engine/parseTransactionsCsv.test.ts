@@ -28,7 +28,7 @@ describe("parseTransactionsCsv", () => {
       lineNumber: 3,
       status: "pending",
     });
-    expect(result.dataQuality.quarantinedCount).toBe(0);
+    expect(result.dataQuality.malformedCount).toBe(0);
   });
 
   test("normalizes header whitespace, casing, and aliases", () => {
@@ -96,7 +96,7 @@ describe("parseTransactionsCsv", () => {
       event_id: "transaction_id",
       timestamp: "time",
     });
-    expect(result.dataQuality.quarantinedCount).toBe(0);
+    expect(result.dataQuality.malformedCount).toBe(0);
   });
 
   test("strips UTF-8 BOM, handles CRLF line endings, quoted commas, and trailing blank lines", () => {
@@ -119,7 +119,7 @@ describe("parseTransactionsCsv", () => {
       eventId: "evt-2",
       lineNumber: 4,
     });
-    expect(result.dataQuality.quarantinedCount).toBe(0);
+    expect(result.dataQuality.malformedCount).toBe(0);
   });
 
   test("rejects empty file and missing required headers with CsvValidationError", () => {
@@ -155,7 +155,7 @@ describe("parseTransactionsCsv", () => {
     }).not.toThrow();
   });
 
-  test("quarantines malformed rows without dropping or corrupting valid rows", () => {
+  test("records malformed rows without dropping or corrupting valid rows", () => {
     const csv = [
       REQUIRED_HEADER,
       "evt-valid-1,2026-01-02T03:04:05.000Z,acct-1,card,12.5,usd,completed,US",
@@ -175,10 +175,10 @@ describe("parseTransactionsCsv", () => {
     expect(
       result.transactions.map((transaction) => transaction.eventId),
     ).toStrictEqual(["evt-valid-1", "evt-valid-2"]);
-    expect(result.dataQuality.quarantinedCount).toBe(8);
-    expect(result.dataQuality.quarantinedRows).toHaveLength(8);
+    expect(result.dataQuality.malformedCount).toBe(8);
+    expect(result.dataQuality.malformedRows).toHaveLength(8);
     expect(
-      result.dataQuality.quarantinedRows.map((row) => {
+      result.dataQuality.malformedRows.map((row) => {
         return {
           lineNumber: row.lineNumber,
           reasons: row.reasons.length,
@@ -194,7 +194,7 @@ describe("parseTransactionsCsv", () => {
       { lineNumber: 9, reasons: 1 },
       { lineNumber: 11, reasons: 1 },
     ]);
-    expect(result.dataQuality.quarantinedRows[0]?.reasons[0]).toBeTruthy();
+    expect(result.dataQuality.malformedRows[0]?.reasons[0]).toBeTruthy();
     expect(result.dataQuality.issueCountsByReason).toMatchObject({
       INVALID_AMOUNT: 2,
       INVALID_COLUMN_COUNT: 2,
@@ -219,7 +219,7 @@ describe("parseTransactionsCsv", () => {
       timestamp: "1969-12-31T23:59:59Z",
       timestampMs: -1000,
     });
-    expect(result.dataQuality.quarantinedCount).toBe(0);
+    expect(result.dataQuality.malformedCount).toBe(0);
   });
 
   test("rejects oversized CSV exceeding maxBytes or maxRows", () => {

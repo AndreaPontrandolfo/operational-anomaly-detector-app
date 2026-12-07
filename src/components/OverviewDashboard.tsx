@@ -83,7 +83,7 @@ export const OverviewDashboard = ({
     return {
       anomalies: point.anomalies,
       label: point.label,
-      quarantinedRows: point.quarantinedRows,
+      malformedRows: point.malformedRows,
     };
   });
 
@@ -126,8 +126,8 @@ export const OverviewDashboard = ({
                     { color: "blue.6", label: "Anomalies", name: "anomalies" },
                     {
                       color: "indigo.3",
-                      label: "Quarantined rows",
-                      name: "quarantinedRows",
+                      label: "Malformed rows",
+                      name: "malformedRows",
                     },
                   ]}
                 />

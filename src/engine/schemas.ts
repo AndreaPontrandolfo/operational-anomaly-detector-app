@@ -35,7 +35,7 @@ const triageStatusSchema = z.enum([
   "unreviewed",
   "confirmed",
   "false_positive",
-  "investigate",
+  "under_scrutiny",
 ]);
 
 type TriageStatus = z.output<typeof triageStatusSchema>;
@@ -83,20 +83,20 @@ const parsedTransactionSchema = z.strictObject({
 
 type ParsedTransaction = z.output<typeof parsedTransactionSchema>;
 
-const quarantinedRowSchema = z.strictObject({
+const malformedRowSchema = z.strictObject({
   lineNumber: z.int().positive(),
   raw: rawRowSchema,
   reasons: z.tuple([z.string().trim().min(1)], z.string().trim().min(1)),
 });
 
-type QuarantinedRow = z.output<typeof quarantinedRowSchema>;
+type MalformedRow = z.output<typeof malformedRowSchema>;
 
 const dataQualityReportSchema = z.strictObject({
   detectedHeaders: z.array(z.string().trim().min(1)),
   issueCountsByReason: issueCountsByReasonSchema,
+  malformedCount: z.int().nonnegative(),
+  malformedRows: z.array(malformedRowSchema),
   mappedAliases: mappedAliasesSchema,
-  quarantinedCount: z.int().nonnegative(),
-  quarantinedRows: z.array(quarantinedRowSchema),
   totalRows: z.int().nonnegative(),
   validRows: z.int().nonnegative(),
 });
@@ -222,9 +222,9 @@ type TimelineBucket = z.output<typeof timelineBucketSchema>;
 const ruleBreakdownItemSchema = z.strictObject({
   confirmed: z.int().nonnegative(),
   falsePositive: z.int().nonnegative(),
-  investigate: z.int().nonnegative(),
   rule: ruleIdSchema,
   total: z.int().nonnegative(),
+  underScrutiny: z.int().nonnegative(),
   unreviewed: z.int().nonnegative(),
 });
 
@@ -256,8 +256,8 @@ const runSummarySchema = z.strictObject({
   createdAt: z.string().trim().min(1),
   falsePositiveRate: z.number().min(0).max(1).nullable(),
   id: z.string().trim().min(1),
+  malformedCount: z.int().nonnegative(),
   name: z.string().trim().min(1),
-  quarantinedCount: z.int().nonnegative(),
   sampleId: z.string().trim().min(1).optional(),
   source: sourceSchema,
   totalRows: z.int().nonnegative(),
@@ -270,7 +270,7 @@ const historicTrendPointSchema = z.strictObject({
   anomalies: z.int().nonnegative(),
   createdAt: z.string().trim().min(1),
   label: z.string().trim().min(1),
-  quarantinedRows: z.int().nonnegative(),
+  malformedRows: z.int().nonnegative(),
   runId: z.string().trim().min(1),
   runName: z.string().trim().min(1),
   validRows: z.int().nonnegative(),
@@ -294,7 +294,7 @@ const historicOverviewSchema = z.strictObject({
   ruleDistribution: z.array(historicRuleDistributionItemSchema),
   runCount: z.int().nonnegative(),
   totalAnomalies: z.int().nonnegative(),
-  totalQuarantinedRows: z.int().nonnegative(),
+  totalMalformedRows: z.int().nonnegative(),
   totalRowsAnalyzed: z.int().nonnegative(),
   trends: z.array(historicTrendPointSchema),
 });
@@ -317,9 +317,9 @@ export {
   historicRuleDistributionItemSchema as HistoricRuleDistributionItemSchema,
   historicTrendPointSchema as HistoricTrendPointSchema,
   hypothesisSchema as HypothesisSchema,
+  malformedRowSchema as MalformedRowSchema,
   measuredFactSchema as MeasuredFactSchema,
   parsedTransactionSchema as ParsedTransactionSchema,
-  quarantinedRowSchema as QuarantinedRowSchema,
   ruleBreakdownItemSchema as RuleBreakdownItemSchema,
   ruleIdSchema as RuleIdSchema,
   ruleThresholdsSchema as RuleThresholdsSchema,
@@ -345,9 +345,9 @@ export type {
   HistoricRuleDistributionItem,
   HistoricTrendPoint,
   Hypothesis,
+  MalformedRow,
   MeasuredFact,
   ParsedTransaction,
-  QuarantinedRow,
   RuleBreakdownItem,
   RuleId,
   RuleThresholds,

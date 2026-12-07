@@ -103,8 +103,8 @@ const buildRun = (
         account_id: "accountId",
         event_id: "eventId",
       },
-      quarantinedCount: 4,
-      quarantinedRows: [
+      malformedCount: 4,
+      malformedRows: [
         {
           lineNumber: 9,
           raw: { event_id: "EVT-9" },
@@ -128,7 +128,7 @@ const buildRun = (
       audit,
       content: {
         data_limitations: [
-          "4 rows were quarantined before detection.",
+          "4 malformed rows were excluded before detection.",
           "Cross-currency amounts are not FX-normalized.",
         ],
         hypotheses: [
@@ -219,7 +219,7 @@ describe("buildMarkdownReport", () => {
     );
     expect(markdown).toContain("**Total rows:** 80");
     expect(markdown).toContain("**Valid rows:** 76");
-    expect(markdown).toContain("**Quarantined rows:** 4");
+    expect(markdown).toContain("**Malformed rows:** 4");
     expect(markdown).toContain(
       "**Detected headers:** event_id, timestamp, account_id, amount, currency, status",
     );
@@ -244,7 +244,9 @@ describe("buildMarkdownReport", () => {
       "**Suggested check:** Compare event ids, amounts, currency, and timestamps on rows 14 and 15.",
     );
     expect(markdown).toContain("## Data Limitations");
-    expect(markdown).toContain("4 rows were quarantined before detection.");
+    expect(markdown).toContain(
+      "4 malformed rows were excluded before detection.",
+    );
     expect(markdown).toContain("Cross-currency amounts are not FX-normalized.");
     expect(markdown).toContain("## Anomalies");
     expect(markdown).toContain(

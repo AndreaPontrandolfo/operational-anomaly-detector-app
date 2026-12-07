@@ -4,7 +4,7 @@
 
 **Goal:** Build the Trial #5 Operational Anomaly Assistant — a standalone TanStack Start SPA + Mantine 9 application backed by a deterministic CSV/rule/verifier engine (`src/engine/`) and Node server adapters (`src/server/`) with Gemini synthesis, automatic Demo Mode, local JSON persistence, human triage, and Markdown/JSON report export.
 
-**Architecture:** Pure, framework-free TypeScript modules under `src/engine/` own CSV parsing (`csv-parse`), row-level quarantine, 4 explicit anomaly rules, deterministic anomaly fingerprinting, AI post-verification, deterministic fallback synthesis, hallucination simulation, and report formatting. Node-side adapters under `src/server/` own validated env loading, `@google/genai` structured JSON synthesis with retry/fallback, atomic JSON run persistence (`data/runs/<id>.json`), sample CSV loading, and thin Zod-validated TanStack Start `createServerFn` entrypoints consumed by the client-only Mantine 9 SPA (`src/components/`, `src/routes/`).
+**Architecture:** Pure, framework-free TypeScript modules under `src/engine/` own CSV parsing (`csv-parse`), malformed-row handling, 4 explicit anomaly rules, deterministic anomaly fingerprinting, AI post-verification, deterministic fallback synthesis, hallucination simulation, and report formatting. Node-side adapters under `src/server/` own validated env loading, `@google/genai` structured JSON synthesis with retry/fallback, atomic JSON run persistence (`data/runs/<id>.json`), sample CSV loading, and thin Zod-validated TanStack Start `createServerFn` entrypoints consumed by the client-only Mantine 9 SPA (`src/components/`, `src/routes/`).
 
 **Tech Stack:** `pnpm`, `typescript@5.9.3`, Vite 8 (`resolve.tsconfigPaths: true`), TanStack Start SPA mode (`tanstackStart({ spa: { enabled: true } })` + `nitro/vite`), React 19 + `@vitejs/plugin-react` (`compiler: true`) + `oxc-transform-react`, `react-error-boundary`, Mantine 9.9 (`@mantine/core`, `@mantine/hooks`, `@mantine/charts`, `@mantine/dropzone`, `mantine-datatable`, `recharts`, `clsx`, `@tabler/icons-react`), `csv-parse`, `zod`, `@google/genai`, `vitest`, ESLint 9 + `eslint-config-sheriff` + `@sherifforg/cli` + `eslint-plugin-zod` + `@limegrass/eslint-plugin-import-alias` + `@tanstack/eslint-plugin-router` + `jiti`, Prettier + `@prettier/plugin-oxc` + `prettier-plugin-packagejson`.
 
@@ -200,12 +200,12 @@ git commit -m "chore: scaffold TanStack Start SPA, Mantine 9, and strict tooling
     - `RuleIdSchema`, `type RuleId` (`"DUPLICATE_TRANSACTION" | "ABNORMAL_TRANSACTION" | "TOO_MANY_EVENTS" | "REPEATED_FAILURES"`)
     - `SeveritySchema`, `type Severity` (`"low" | "medium" | "high"`)
     - `TransactionStatusSchema`, `type TransactionStatus` (`"completed" | "failed" | "pending" | "reversed"`)
-    - `TriageStatusSchema`, `type TriageStatus` (`"unreviewed" | "confirmed" | "false_positive" | "investigate"`)
+    - `TriageStatusSchema`, `type TriageStatus` (`"unreviewed" | "confirmed" | "false_positive" | "under_scrutiny"`)
     - `RuleThresholdsSchema`, `type RuleThresholds`, `DEFAULT_THRESHOLDS`:
       `{ duplicateWindowSeconds: 60, abnormalHardCap: 10_000, madMultiplier: 5, minSampleSize: 10, maxEventsInWindow: 5, eventWindowMinutes: 10, minFailuresInWindow: 3, failureWindowMinutes: 15 }`
     - `ParsedTransactionSchema`, `type ParsedTransaction` (`lineNumber`, `eventId`, `timestamp`, `timestampMs`, `accountId`, `type?`, `amount`, `currency`, `status`, `country?`, `raw`)
-    - `QuarantinedRowSchema`, `type QuarantinedRow` (`lineNumber`, `reasons`, `raw`)
-    - `DataQualityReportSchema`, `type DataQualityReport` (`totalRows`, `validRows`, `quarantinedCount`, `issueCountsByReason`, `quarantinedRows`, `detectedHeaders`, `mappedAliases`)
+    - `MalformedRowSchema`, `type MalformedRow` (`lineNumber`, `reasons`, `raw`)
+    - `DataQualityReportSchema`, `type DataQualityReport` (`totalRows`, `validRows`, `malformedCount`, `issueCountsByReason`, `malformedRows`, `detectedHeaders`, `mappedAliases`)
     - `EvidenceRowSchema`, `type EvidenceRow` (`lineNumber`, `eventId`, `timestamp`, `accountId`, `amount`, `currency`, `status`, `type?`, `country?`)
     - `AnomalySchema`, `type Anomaly` (`id`, `fingerprint`, `rule`, `severity`, `title`, `summary`, `measuredValue`, `thresholdValue`, `unit`, `accountId`, `rowNumbers`, `eventIds`, `timestampStart`, `timestampEnd`, `evidenceRows`, `metadata`)
     - `TriageEntrySchema`, `type TriageEntry` (`status`, `note`, `updatedAt`)
@@ -217,9 +217,9 @@ git commit -m "chore: scaffold TanStack Start SPA, Mantine 9, and strict tooling
     - `SynthesisRecordSchema`, `type SynthesisRecord` (`content`, `audit`, `stale`)
     - `HallucinationSimulationResultSchema`, `type HallucinationSimulationResult` (`simulatedPayload`, `caughtViolations: VerificationViolation[]`, `fallbackContent`, `fallbackVerified`)
     - `TimelineBucketSchema`, `type TimelineBucket` (`label`, `timestampIso`, `transactions`, `anomalousEvents`)
-    - `RuleBreakdownItemSchema`, `type RuleBreakdownItem` (`rule`, `confirmed`, `falsePositive`, `investigate`, `unreviewed`, `total`)
+    - `RuleBreakdownItemSchema`, `type RuleBreakdownItem` (`rule`, `confirmed`, `falsePositive`, `underScrutiny`, `unreviewed`, `total`)
     - `AnalysisRunSchema`, `type AnalysisRun` (`id`, `name`, `source: "upload" | "sample"`, `sampleId?`, `createdAt`, `updatedAt`, `rawCsv`, `thresholds`, `dataQuality`, `anomalies`, `timelineBuckets: TimelineBucket[]`, `triage: Record<string, TriageEntry>`, `synthesis`)
-    - `RunSummarySchema`, `type RunSummary` (`id`, `name`, `source`, `createdAt`, `updatedAt`, `totalRows`, `quarantinedCount`, `anomalyCount`, `aiMode`, `falsePositiveRate`)
+    - `RunSummarySchema`, `type RunSummary` (`id`, `name`, `source`, `createdAt`, `updatedAt`, `totalRows`, `malformedCount`, `anomalyCount`, `aiMode`, `falsePositiveRate`)
     - `CSV_LIMITS = { maxBytes: 5 * 1024 * 1024, maxRows: 20_000 } as const`
   - `src/engine/CsvValidationError.ts`:
     - `export class CsvValidationError extends Error` with `readonly code: "EMPTY_FILE" | "FILE_TOO_LARGE" | "TOO_MANY_ROWS" | "MISSING_HEADERS" | "PARSE_ERROR"` and `readonly missingHeaders: string[]`
@@ -229,11 +229,11 @@ git commit -m "chore: scaffold TanStack Start SPA, Mantine 9, and strict tooling
 - [ ] **Step 1: Write failing unit test in `src/engine/parseTransactionsCsv.test.ts`**
 
 Cover these exact test cases and assertions:
-1. `parses valid rows with exact 1-based CSV line numbers`: header on line 1, rows on lines 2 and 3 → `transactions.length === 2`, `lineNumber === 2` and `3`, `currency` uppercased (`"eur"` → `"EUR"`), `dataQuality.quarantinedCount === 0`.
+1. `parses valid rows with exact 1-based CSV line numbers`: header on line 1, rows on lines 2 and 3 → `transactions.length === 2`, `lineNumber === 2` and `3`, `currency` uppercased (`"eur"` → `"EUR"`), `dataQuality.malformedCount === 0`.
 2. `normalizes header whitespace, casing, and aliases`: `TX_ID, Created_At, customer_id, event_type, Amount, Currency, Status, Country` maps to canonical names and records `mappedAliases`.
 3. `strips UTF-8 BOM, handles CRLF line endings, quoted commas, and trailing blank lines` *(Review Focus #1)*: input starts with `\uFEFFevent_id,timestamp,...\r\n`, includes a quoted `type` field containing a comma (`"card,online"`), includes a blank line between rows and at EOF → parses cleanly with exact 1-based CSV line numbers matching physical lines in the file.
 4. `rejects empty file and missing required headers with CsvValidationError`: empty string → `code === "EMPTY_FILE"`; CSV missing `currency` and `status` → `code === "MISSING_HEADERS"` and `missingHeaders` contains `["currency", "status"]`; CSV omitting optional `type` and `country` succeeds.
-5. `quarantines malformed rows without dropping or corrupting valid rows`: tests invalid ISO timestamp, missing `account_id`, negative amount (`-5`), `NaN` amount (`"abc"`), invalid currency (`"US"`), unknown status (`"refunded"`), and column-count mismatch (extra/missing column) → valid rows preserved, each invalid row in `dataQuality.quarantinedRows` with exact `lineNumber` and non-empty `reasons`, `issueCountsByReason` populated.
+5. `records malformed rows without dropping or corrupting valid rows`: tests invalid ISO timestamp, missing `account_id`, negative amount (`-5`), `NaN` amount (`"abc"`), invalid currency (`"US"`), unknown status (`"refunded"`), and column-count mismatch (extra/missing column) → valid rows preserved, each invalid row in `dataQuality.malformedRows` with exact `lineNumber` and non-empty `reasons`, `issueCountsByReason` populated.
 6. `rejects oversized CSV exceeding maxBytes or maxRows`: string > 5 MB → `code === "FILE_TOO_LARGE"`; > 20,000 rows → `code === "TOO_MANY_ROWS"`.
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -257,7 +257,7 @@ Expected: All tests PASS, 0 typecheck/lint/format errors.
 
 ```bash
 git add src/engine/schemas.ts src/engine/CsvValidationError.ts src/engine/parseTransactionsCsv.ts src/engine/parseTransactionsCsv.test.ts
-git commit -m "feat(engine): add core Zod schemas and CSV ingestion with quarantine"
+git commit -m "feat(engine): add core Zod schemas and CSV ingestion with malformed rows"
 ```
 
 ---
@@ -292,9 +292,9 @@ git commit -m "feat(engine): add core Zod schemas and CSV ingestion with quarant
    - `ABNORMAL_TRANSACTION`: flags EUR amount exceeding `median + 5 * 1.4826 * MAD` when `>= 10` EUR rows exist; skips MAD check when `< 10` rows (hard cap still applies); skips MAD check when `MAD === 0` (hard cap still applies).
    - `TOO_MANY_EVENTS` *(Review Focus #2)*: single account firing 8 events in 4 minutes under `maxEventsInWindow=5, eventWindowMinutes=10` → exactly 1 merged anomaly with `measuredValue === 8` and all 8 `rowNumbers`.
    - `REPEATED_FAILURES` *(Review Focus #2)*: ignores isolated failures; merges 8 failed events in 4 minutes into 1 anomaly (alongside 1 `TOO_MANY_EVENTS` anomaly) and sets `metadata.followedByCompletion === true` when a `completed` transaction follows within the window.
-   - Bundled sample CSV verification: `samples/clean_baseline.csv` (`validRows >= 70`, `quarantinedCount === 0`, `0` anomalies), `samples/incident_burst.csv` (`quarantinedCount === 0`, triggers all 4 `RuleId`s), `samples/corrupted_feed.csv` (`quarantinedCount >= 5` and `>= 2` anomalies).
-4. `src/engine/computeFalsePositiveRate.test.ts` *(Review Focus #5)*: returns `null` when untriaged or `investigate`-only; returns `0.25` for 3 `confirmed` + 1 `false_positive`; ignores orphaned triage entries not in `anomalies`.
-5. `src/engine/computeRuleBreakdown.test.ts`: returns entries for all 4 `RuleId`s with exact counts per triage status (`confirmed`, `falsePositive`, `investigate`, `unreviewed`, `total`).
+   - Bundled sample CSV verification: `samples/clean_baseline.csv` (`validRows >= 70`, `malformedCount === 0`, `0` anomalies), `samples/incident_burst.csv` (`malformedCount === 0`, triggers all 4 `RuleId`s), `samples/corrupted_feed.csv` (`malformedCount >= 5` and `>= 2` anomalies).
+4. `src/engine/computeFalsePositiveRate.test.ts` *(Review Focus #5)*: returns `null` when untriaged or `under_scrutiny`-only; returns `0.25` for 3 `confirmed` + 1 `false_positive`; ignores orphaned triage entries not in `anomalies`.
+5. `src/engine/computeRuleBreakdown.test.ts`: returns entries for all 4 `RuleId`s with exact counts per triage status (`confirmed`, `falsePositive`, `underScrutiny`, `unreviewed`, `total`).
 6. `src/engine/computeTimelineBuckets.test.ts`: buckets transactions and unique anomalous CSV rows cleanly across short (`<= 2h`) and multi-day spans, returning `[]` for empty input.
 
 - [ ] **Step 2: Run tests to verify they fail**
@@ -308,7 +308,7 @@ Key algorithmic choices pinned here:
 - `computeAnomalyFingerprint`: pure deterministic dual 32-bit FNV-1a hex string over `${rule}|${accountId}|${primaryKey}` (zero Node crypto imports so engine stays browser/Node portable). Primary keys: exact ID duplicate `id:${eventId}`, near-duplicate `near:${currency}:${amount}:${firstRowNumber}`, abnormal amount `row:${lineNumber}:${eventId}`, burst rules `burst:${firstTimestampIso}`.
 - `detectAnomalies`: merge overlapping qualifying sliding windows `[a..b]` and `[c..d]` where `c <= b` into a single burst anomaly; per-currency median & `MAD = median(|x_i - median|)` with `minSampleSize` & `MAD > 0` guard; sort anomalies by severity (`high` > `medium` > `low`), `timestampStart`, `rule`, `accountId`, `rowNumbers[0]`; assign sequential IDs `ANM-001`, ...; cap `evidenceRows` to first 20 rows.
 - `computeTimelineBuckets`: select bucket width by timestamp span (`<= 2h` → 5 min, `<= 12h` → 15 min, `<= 72h` → 1 hour, else 1 day).
-- `samples/*.csv`: synthetic payment rows with zero real PII (`ACC-1001`..`ACC-1015`, `USD`/`EUR`): `clean_baseline.csv` (~80 rows, 0 anomalies), `incident_burst.csv` (~120 rows, all 4 rules), `corrupted_feed.csv` (~60 rows, quarantined malformed rows + real anomalies).
+- `samples/*.csv`: synthetic payment rows with zero real PII (`ACC-1001`..`ACC-1015`, `USD`/`EUR`): `clean_baseline.csv` (~80 rows, 0 anomalies), `incident_burst.csv` (~120 rows, all 4 rules), `corrupted_feed.csv` (~60 rows, malformed rows + real anomalies).
 
 - [ ] **Step 4: Run tests and quality checks**
 
@@ -347,7 +347,7 @@ git commit -m "feat(engine): add anomaly detectors, fingerprinting, telemetry he
    - Requires non-empty `anomaly_ids` on every `measured_facts` item when `anomalies.length > 0`, and allows `anomaly_ids: []` when `anomalies.length === 0` *(Review Focus #5)*.
    - Handles formatted numbers, currency prefixes, commas, percentages, `ANM-001`, account/event IDs (`ACC-1004`, `EVT-2041`), and ISO timestamps without false positives while rejecting fabricated `$99,999` or `47` *(Review Focus #3)*.
    - Rejects causal/speculative phrasing (`"caused by"`, `"due to"`, `"because"`, `"fraud"`, `"attack"`, `"bug"`, `"likely"`, `"probably"`, `"suggests"`) inside `measured_facts` (`CAUSAL_LANGUAGE_IN_FACT`) while allowing it inside `hypotheses`.
-   - Requires at least one caveat in `data_limitations` when `dataQuality.quarantinedCount > 0` (`MISSING_DATA_LIMITATION`).
+   - Requires at least one caveat in `data_limitations` when `dataQuality.malformedCount > 0` (`MISSING_DATA_LIMITATION`).
 2. `src/engine/generateDeterministicSynthesis.test.ts`:
    - Output produced on all 3 sample CSVs (`clean_baseline.csv`, `incident_burst.csv`, `corrupted_feed.csv`) passes `verifySynthesis` with `violations.length === 0` *(Review Focus #5)*.
 3. `src/engine/runHallucinationSimulation.test.ts` *(Review Focus #5)*:
@@ -361,11 +361,11 @@ Expected: FAIL because modules do not exist yet.
 - [ ] **Step 3: Implement `verifySynthesis.ts`, `generateDeterministicSynthesis.ts`, and `runHallucinationSimulation.ts`**
 
 Key details pinned here:
-- **Numeric allowlist in `verifySynthesis.ts`:** Build `Set<number>` from `totalRows`, `validRows`, `quarantinedCount`, every count in `issueCountsByReason`, `anomalies.length`, counts per `RuleId` and per `Severity`, all numeric values in `thresholds`, and for every anomaly: `measuredValue`, `thresholdValue`, `rowNumbers`, `eventIds.length`, `evidenceRows.length`, plus `0` and percentage variants `(count / total) * 100` rounded to 0, 1, and 2 decimals.
+- **Numeric allowlist in `verifySynthesis.ts`:** Build `Set<number>` from `totalRows`, `validRows`, `malformedCount`, every count in `issueCountsByReason`, `anomalies.length`, counts per `RuleId` and per `Severity`, all numeric values in `thresholds`, and for every anomaly: `measuredValue`, `thresholdValue`, `rowNumbers`, `eventIds.length`, `evidenceRows.length`, plus `0` and percentage variants `(count / total) * 100` rounded to 0, 1, and 2 decimals.
 - **Number extraction in `measured_facts`:** Strip `/\bANM-\d+\b/gi`, ISO timestamps/dates, and escaped literal `accountId` / `eventId` tokens from `context.anomalies` before extracting numbers (`/(?<![A-Za-z0-9_])[$€£]?\d{1,3}(?:,\d{3})*(?:\.\d+)?%?(?![A-Za-z0-9_])/g` and plain `\d+(?:\.\d+)?`). Compare parsed float against allowlist within tolerance `0.01`.
 - **Causal/speculative regex (case-insensitive word boundaries):** `caused by`, `due to`, `because`, `fraud`, `fraudulent`, `attack`, `compromised`, `bug`, `outage`, `likely`, `probably`, `possibly`, `suggests`, `indicates`, `implies`, `appears to be`.
-- **Deterministic fallback (`generateDeterministicSynthesis.ts`):** Produces grounded `measured_facts` citing real `anomaly_ids` and exact computed numbers, actionable `hypotheses` with `suggested_check`, and `data_limitations` explicitly reporting `quarantinedCount`.
-- **Hallucination simulation (`runHallucinationSimulation.ts`):** Builds a flawed payload (invented `ANM-999` + fabricated count `947`, causal claim `"likely caused by a fraudulent attack"` in `measured_facts`, empty `data_limitations` when rows are quarantined), runs `verifySynthesis`, and pairs caught violations with verified `generateDeterministicSynthesis(context)`.
+- **Deterministic fallback (`generateDeterministicSynthesis.ts`):** Produces grounded `measured_facts` citing real `anomaly_ids` and exact computed numbers, actionable `hypotheses` with `suggested_check`, and `data_limitations` explicitly reporting `malformedCount`.
+- **Hallucination simulation (`runHallucinationSimulation.ts`):** Builds a flawed payload (invented `ANM-999` + fabricated count `947`, causal claim `"likely caused by a fraudulent attack"` in `measured_facts`, empty `data_limitations` when rows are malformed), runs `verifySynthesis`, and pairs caught violations with verified `generateDeterministicSynthesis(context)`.
 
 - [ ] **Step 4: Run tests and quality checks**
 
@@ -464,7 +464,7 @@ Expected: FAIL because server modules do not exist yet.
 
 Key details pinned here:
 - `createRunStore.ts`: validate every `id` with `z.uuid()` before building `path.join(baseDir, `${id}.json`)`; write atomically via `${targetPath}.${crypto.randomUUID()}.tmp` + `fs.rename`; create `baseDir` lazily (`{ recursive: true }`).
-- `createGeminiSynthesisProvider.ts`: call `new GoogleGenAI({ apiKey }).models.generateContent({ model, contents, config: { temperature: 0.2, responseMimeType: "application/json", responseSchema, abortSignal: AbortSignal.timeout(timeoutMs ?? 15_000) } })`; send ONLY structured JSON of `{ runName, dataQuality: { totalRows, validRows, quarantinedCount, issueCountsByReason }, thresholds, anomalies }` (capped to top 50 anomalies with totals preserved) — NEVER `rawCsv`; validate parsed JSON with `SynthesisContentSchema.parse`.
+- `createGeminiSynthesisProvider.ts`: call `new GoogleGenAI({ apiKey }).models.generateContent({ model, contents, config: { temperature: 0.2, responseMimeType: "application/json", responseSchema, abortSignal: AbortSignal.timeout(timeoutMs ?? 15_000) } })`; send ONLY structured JSON of `{ runName, dataQuality: { totalRows, validRows, malformedCount, issueCountsByReason }, thresholds, anomalies }` (capped to top 50 anomalies with totals preserved) — NEVER `rawCsv`; validate parsed JSON with `SynthesisContentSchema.parse`.
 - `runSynthesisPipeline.ts`: orchestrate demo → provider attempt 1 → `verifySynthesis` → 1 retry with exact violations → automatic fallback to `generateDeterministicSynthesis` + full `SynthesisAudit`.
 
 - [ ] **Step 4: Run tests and quality checks**
@@ -574,7 +574,7 @@ git commit -m "feat(server): add anomaly service and TanStack Start server funct
 - `src/components/AnomalyCharts.tsx`: `SimpleGrid` (`cols={{ base: 1, lg: 2 }}`) wrapped in `AppErrorBoundary`:
   1. **Activity & Anomalies Over Time**: `@mantine/charts` `BarChart` fed by `run.timelineBuckets`.
   2. **Breakdown by Rule**: `@mantine/charts` stacked `BarChart` fed by `computeRuleBreakdown(run.anomalies, run.triage)` updating live on triage.
-- `src/components/DataQualityPanel.tsx`: yellow/amber `Alert` when `dataQuality.quarantinedCount > 0` with issue counts and collapsible `Table` of exact CSV `lineNumber`, `reasons`, and raw fields; subtle green confirmation note when `0`.
+- `src/components/DataQualityPanel.tsx`: yellow/amber `Alert` when `dataQuality.malformedCount > 0` with issue counts and collapsible `Table` of exact CSV `lineNumber`, `reasons`, and raw fields; subtle green confirmation note when `0`.
 
 - [ ] **Step 3: Build `SynthesisPanel.tsx`, `AnomaliesTable.tsx`, and `EvidenceDrawer.tsx`**
 

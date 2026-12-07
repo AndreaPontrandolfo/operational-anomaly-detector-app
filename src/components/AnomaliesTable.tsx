@@ -53,14 +53,14 @@ const severityRank = {
 const triageLabels = {
   confirmed: "Confirmed",
   false_positive: "False positive",
-  investigate: "Investigate",
+  under_scrutiny: "Under scrutiny",
   unreviewed: "Unreviewed",
 } as const satisfies Record<TriageStatus, string>;
 
 const triageColors = {
   confirmed: "green",
   false_positive: "orange",
-  investigate: "blue",
+  under_scrutiny: "blue",
   unreviewed: "gray",
 } as const satisfies Record<TriageStatus, string>;
 

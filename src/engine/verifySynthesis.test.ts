@@ -40,9 +40,9 @@ const numberThresholds: RuleThresholds = {
 const buildDataQuality = (
   overrides: Pick<
     DataQualityReport,
-    "quarantinedCount" | "totalRows" | "validRows"
+    "malformedCount" | "totalRows" | "validRows"
   > &
-    Partial<Pick<DataQualityReport, "issueCountsByReason" | "quarantinedRows">>,
+    Partial<Pick<DataQualityReport, "issueCountsByReason" | "malformedRows">>,
 ): DataQualityReport => {
   return {
     detectedHeaders: [
@@ -55,8 +55,8 @@ const buildDataQuality = (
     ],
     issueCountsByReason: overrides.issueCountsByReason ?? {},
     mappedAliases: {},
-    quarantinedCount: overrides.quarantinedCount,
-    quarantinedRows: overrides.quarantinedRows ?? [],
+    malformedCount: overrides.malformedCount,
+    malformedRows: overrides.malformedRows ?? [],
     totalRows: overrides.totalRows,
     validRows: overrides.validRows,
   };
@@ -118,7 +118,7 @@ const numberContext = (): SynthesisContext => {
       }),
     ],
     dataQuality: buildDataQuality({
-      quarantinedCount: 0,
+      malformedCount: 0,
       totalRows: 40,
       validRows: 40,
     }),
@@ -140,7 +140,7 @@ const singleAnomalyContext = (): SynthesisContext => {
       }),
     ],
     dataQuality: buildDataQuality({
-      quarantinedCount: 0,
+      malformedCount: 0,
       totalRows: 10,
       validRows: 10,
     }),
@@ -245,7 +245,7 @@ describe("verifySynthesis", () => {
     const context: SynthesisContext = {
       anomalies: [],
       dataQuality: buildDataQuality({
-        quarantinedCount: 0,
+        malformedCount: 0,
         totalRows: 40,
         validRows: 40,
       }),
@@ -378,7 +378,7 @@ describe("verifySynthesis", () => {
     expect(result.passed).toBeTruthy();
   });
 
-  test("requires a data limitation when rows were quarantined", () => {
+  test("requires a data limitation when rows were malformed", () => {
     const context: SynthesisContext = {
       anomalies: [
         buildAnomaly({
@@ -391,11 +391,11 @@ describe("verifySynthesis", () => {
         }),
       ],
       dataQuality: buildDataQuality({
-        quarantinedCount: 4,
+        malformedCount: 4,
         totalRows: 10,
         validRows: 6,
       }),
-      runName: "Quarantine fixture",
+      runName: "Malformed rows fixture",
       thresholds: numberThresholds,
     };
     const missing = verifySynthesis(
@@ -411,7 +411,7 @@ describe("verifySynthesis", () => {
           "Detected 1 anomalies across 6 valid rows out of 10 total rows.",
           ["ANM-001"],
         ),
-        data_limitations: ["4 rows were quarantined and excluded."],
+        data_limitations: ["4 malformed rows were excluded."],
       },
       context,
     );

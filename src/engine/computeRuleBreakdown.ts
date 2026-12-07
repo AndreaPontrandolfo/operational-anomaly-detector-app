@@ -17,8 +17,8 @@ const emptyCounts = (): Omit<RuleBreakdownItem, "rule"> => {
   return {
     confirmed: 0,
     falsePositive: 0,
-    investigate: 0,
     total: 0,
+    underScrutiny: 0,
     unreviewed: 0,
   };
 };
@@ -38,8 +38,8 @@ const addStatus = (
       counts.falsePositive = counts.falsePositive + 1;
       break;
     }
-    case "investigate": {
-      counts.investigate = counts.investigate + 1;
+    case "under_scrutiny": {
+      counts.underScrutiny = counts.underScrutiny + 1;
       break;
     }
     case "unreviewed": {

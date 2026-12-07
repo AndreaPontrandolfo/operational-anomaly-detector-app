@@ -40,7 +40,7 @@ describe("computeFalsePositiveRate", () => {
       computeFalsePositiveRate(
         {
           "ANM-001": entry("unreviewed"),
-          "ANM-002": entry("investigate"),
+          "ANM-002": entry("under_scrutiny"),
         },
         anomalies,
       ),
@@ -48,8 +48,8 @@ describe("computeFalsePositiveRate", () => {
     expect(
       computeFalsePositiveRate(
         {
-          "ANM-001": entry("investigate"),
-          "ANM-002": entry("investigate"),
+          "ANM-001": entry("under_scrutiny"),
+          "ANM-002": entry("under_scrutiny"),
         },
         anomalies,
       ),

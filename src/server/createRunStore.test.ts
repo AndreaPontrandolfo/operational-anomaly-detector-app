@@ -39,8 +39,8 @@ const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
       detectedHeaders: ["event_id"],
       issueCountsByReason: {},
       mappedAliases: {},
-      quarantinedCount: 0,
-      quarantinedRows: [],
+      malformedCount: 0,
+      malformedRows: [],
       totalRows: 2,
       validRows: 2,
     },
@@ -58,7 +58,7 @@ const buildRun = (id: string, overrides: RunFixtureOverrides): AnalysisRun => {
         violationsCaught: [],
       },
       content: {
-        data_limitations: ["0 rows were quarantined for the run."],
+        data_limitations: ["0 malformed rows were excluded for the run."],
         hypotheses: [
           {
             hypothesis: "No configured rule threshold was crossed in this run.",
@@ -113,7 +113,7 @@ describe("createRunStore", () => {
         falsePositiveRate: 0,
         id: newer.id,
         name: newer.name,
-        quarantinedCount: 0,
+        malformedCount: 0,
         source: "upload",
         totalRows: 2,
         updatedAt: newer.updatedAt,
@@ -125,7 +125,7 @@ describe("createRunStore", () => {
         falsePositiveRate: 1,
         id: older.id,
         name: older.name,
-        quarantinedCount: 0,
+        malformedCount: 0,
         source: "upload",
         totalRows: 2,
         updatedAt: older.updatedAt,
@@ -168,7 +168,7 @@ describe("createRunStore", () => {
       .prepare(
         `INSERT INTO runs (
           id, name, source, sample_id, created_at, updated_at, total_rows,
-          quarantined_count, anomaly_count, ai_mode, false_positive_rate, payload_json
+          malformed_count, anomaly_count, ai_mode, false_positive_rate, payload_json
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(

@@ -40,13 +40,12 @@ export const computeHistoricOverview = (
   );
   let confirmed = 0;
   let falsePositives = 0;
-  let totalQuarantinedRows = 0;
+  let totalMalformedRows = 0;
   let totalRowsAnalyzed = 0;
 
   const trends = chronological.map((run) => {
     totalRowsAnalyzed = totalRowsAnalyzed + run.dataQuality.totalRows;
-    totalQuarantinedRows =
-      totalQuarantinedRows + run.dataQuality.quarantinedCount;
+    totalMalformedRows = totalMalformedRows + run.dataQuality.malformedCount;
 
     for (const anomaly of run.anomalies) {
       const counts = ruleCounts.get(anomaly.rule);
@@ -73,7 +72,7 @@ export const computeHistoricOverview = (
       anomalies: run.anomalies.length,
       createdAt: run.createdAt,
       label: trendLabel(run.createdAt, seenLabels),
-      quarantinedRows: run.dataQuality.quarantinedCount,
+      malformedRows: run.dataQuality.malformedCount,
       runId: run.id,
       runName: run.name,
       validRows: run.dataQuality.validRows,
@@ -95,7 +94,7 @@ export const computeHistoricOverview = (
     }),
     runCount: runs.length,
     totalAnomalies: trends.reduce((sum, point) => sum + point.anomalies, 0),
-    totalQuarantinedRows,
+    totalMalformedRows,
     totalRowsAnalyzed,
     trends,
   });

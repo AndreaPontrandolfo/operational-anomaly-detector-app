@@ -32,7 +32,7 @@ const formatIssueCounts = (
 };
 
 const formatRawFields = (
-  raw: DataQualityReport["quarantinedRows"][number]["raw"],
+  raw: DataQualityReport["malformedRows"][number]["raw"],
 ): string => {
   const entries = Object.entries(raw).toSorted(([left], [right]) =>
     left.localeCompare(right),
@@ -50,13 +50,13 @@ export const DataQualityPanel = ({
 }: DataQualityPanelProps): ReactElement => {
   const [isOpen, setIsOpen] = useState(false);
 
-  if (dataQuality.quarantinedCount === 0) {
+  if (dataQuality.malformedCount === 0) {
     return (
       <Paper withBorder p="md" radius="md">
         <Text c="green" size="sm">
           Data quality checks passed.{" "}
           {dataQuality.validRows.toLocaleString("en-US")} valid rows and 0
-          quarantined.
+          malformed rows.
         </Text>
       </Paper>
     );
@@ -66,9 +66,7 @@ export const DataQualityPanel = ({
     <Alert color="yellow" title="Data quality issues" variant="light">
       <Stack gap="sm">
         <Text size="sm">
-          {dataQuality.quarantinedCount.toLocaleString("en-US")} of{" "}
-          {dataQuality.totalRows.toLocaleString("en-US")} rows were quarantined
-          ({dataQuality.validRows.toLocaleString("en-US")} valid).
+          {`${dataQuality.malformedCount.toLocaleString("en-US")} of ${dataQuality.totalRows.toLocaleString("en-US")} rows were malformed (${dataQuality.validRows.toLocaleString("en-US")} valid).`}
         </Text>
         <Text size="sm">
           {formatIssueCounts(dataQuality.issueCountsByReason)}
@@ -80,7 +78,7 @@ export const DataQualityPanel = ({
             setIsOpen((current) => !current);
           }}
         >
-          {isOpen ? "Hide quarantined rows" : "Show quarantined rows"}
+          {isOpen ? "Hide malformed rows" : "Show malformed rows"}
         </Button>
         <Collapse expanded={isOpen}>
           <ScrollArea>
@@ -93,7 +91,7 @@ export const DataQualityPanel = ({
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {dataQuality.quarantinedRows.map((row) => {
+                {dataQuality.malformedRows.map((row) => {
                   return (
                     <Table.Tr key={row.lineNumber}>
                       <Table.Td>{row.lineNumber}</Table.Td>

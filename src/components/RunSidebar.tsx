@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 import { AppShell, NavLink, ScrollArea, Stack } from "@mantine/core";
 import {
-  IconFilePlus,
   IconHistory,
   IconHome,
+  IconPlayerPlay,
   IconSettings,
 } from "@tabler/icons-react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -43,7 +43,7 @@ export const RunSidebar = ({ onNavigate }: RunSidebarProps): ReactElement => {
           bdrs="md"
           component={Link}
           label="New Analysis"
-          leftSection={<IconFilePlus size={18} stroke={1.7} />}
+          leftSection={<IconPlayerPlay size={18} stroke={1.7} />}
           to="/new-analysis"
           onClick={handleNavigate}
         />

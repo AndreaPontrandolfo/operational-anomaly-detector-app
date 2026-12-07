@@ -15,8 +15,8 @@ const context: SynthesisContext = {
     detectedHeaders: ["event_id"],
     issueCountsByReason: {},
     mappedAliases: {},
-    quarantinedCount: 0,
-    quarantinedRows: [],
+    malformedCount: 0,
+    malformedRows: [],
     totalRows: 4,
     validRows: 4,
   },
@@ -25,7 +25,7 @@ const context: SynthesisContext = {
 };
 
 const failingContent: SynthesisContent = {
-  data_limitations: ["No rows were quarantined."],
+  data_limitations: ["No malformed rows were excluded."],
   hypotheses: [],
   measured_facts: [
     {

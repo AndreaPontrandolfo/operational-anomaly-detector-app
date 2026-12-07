@@ -47,8 +47,8 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
       detectedHeaders: ["event_id", "amount"],
       issueCountsByReason: { missing_timestamp: 1 },
       mappedAliases: { event_id: "eventId" },
-      quarantinedCount: 1,
-      quarantinedRows: [
+      malformedCount: 1,
+      malformedRows: [
         {
           lineNumber: 9,
           raw: { event_id: "EVT-9" },
@@ -81,7 +81,7 @@ const buildRun = (primaryStatus: TriageStatus): AnalysisRun => {
         ],
       },
       content: {
-        data_limitations: ["1 row was quarantined before detection."],
+        data_limitations: ["1 malformed row was excluded before detection."],
         hypotheses: [
           {
             hypothesis: "The repeated records are likely one payment.",
@@ -153,7 +153,7 @@ describe("buildJsonReport", () => {
     expect(serialized).toContain('"id": "run-incident-1"');
     expect(serialized).toContain('"name": "Incident Burst"');
     expect(serialized).toContain('"falsePositiveRate": 0');
-    expect(serialized).toContain('"quarantinedCount": 1');
+    expect(serialized).toContain('"malformedCount": 1');
     expect(serialized).toContain('"ANM-001"');
     expect(serialized).toContain('"checked a|b"');
     expect(serialized).toContain('"verifierPassed": true');
@@ -161,7 +161,7 @@ describe("buildJsonReport", () => {
   });
 
   test("sets falsePositiveRate to null when nothing is confirmed or false positive", () => {
-    const run = buildRun("investigate");
+    const run = buildRun("under_scrutiny");
     const parsed: unknown = JSON.parse(buildJsonReport(run));
     const { rawCsv, ...snapshot } = run;
 

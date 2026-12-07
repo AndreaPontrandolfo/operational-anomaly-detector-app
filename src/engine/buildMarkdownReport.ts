@@ -130,11 +130,11 @@ const dataQualitySection = (dataQuality: DataQualityReport): string => {
     "",
     `- **Total rows:** ${String(dataQuality.totalRows)}`,
     `- **Valid rows:** ${String(dataQuality.validRows)}`,
-    `- **Quarantined rows:** ${String(dataQuality.quarantinedCount)}`,
+    `- **Malformed rows:** ${String(dataQuality.malformedCount)}`,
     `- **Detected headers:** ${dataQuality.detectedHeaders.join(", ")}`,
     `- **Mapped aliases:** ${formatAliases(dataQuality.mappedAliases)}`,
     `- **Issue counts:** ${formatCounts(dataQuality.issueCountsByReason)}`,
-    ...dataQuality.quarantinedRows.map(
+    ...dataQuality.malformedRows.map(
       (row) => `- Line ${String(row.lineNumber)}: ${row.reasons.join("; ")}`,
     ),
   ]);

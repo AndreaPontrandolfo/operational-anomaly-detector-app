@@ -24,10 +24,10 @@ Start with a clean, rock-solid v1 that nails every requirement and leaves clear 
 ## 2. Goals, Non-Goals, and Anti-Goals
 
 ### Goals
-- **Deterministic detection first:** Parse payment/operational transaction CSVs with exact 1-based line numbers, quarantine malformed rows into a visible data-quality report, and run 4 explicit, configurable anomaly rules.
+- **Deterministic detection first:** Parse payment/operational transaction CSVs with exact 1-based line numbers, record malformed rows into a visible data-quality report, and run 4 explicit, configurable anomaly rules.
 - **Strictly grounded AI synthesis:** Use Gemini (`gemini-2.5-flash`) with a strict JSON schema to synthesize **Measured Facts** separately from **Unverified Hypotheses** and **Data Limitations**, then run a deterministic post-verifier before showing results.
 - **Reproducible offline experience:** Run end-to-end with zero API key via automatic Demo Mode, plus a **Simulate Hallucination** control so reviewers without a key can watch the verifier catch fabricated claims and trigger fallback live.
-- **Human-in-the-loop triage with persistence:** Persist analysis runs and operator triage decisions (`Confirmed`, `False Positive`, `Investigate`, notes) to local JSON storage, compute live false-positive rates per rule, and export audited reports (Markdown / JSON).
+- **Human-in-the-loop triage with persistence:** Persist analysis runs and operator triage decisions (`Confirmed`, `False Positive`, `Under scrutiny`, notes) to local JSON storage, compute live false-positive rates per rule, and export audited reports (Markdown / JSON).
 - **Frontend-rich inspector UI:** Provide an intuitive Mantine 9 dashboard (`AppShell`, `Stat`, `@mantine/charts`, `mantine-datatable`, `DownloadTrigger`, slide-over Evidence Drawer) with one-click traceability from AI claims to exact CSV lines.
 - **Fast offline test suite:** Verify parsing, all 4 rules, verifier guardrails, fallback behavior, and persistence in Vitest without requiring network access or an API key.
 
@@ -92,7 +92,7 @@ Decided with the user (single standalone package — no monorepo):
 src/
   engine/                            # Pure, framework-free TypeScript (1 named fn/file + colocated .test.ts)
     schemas.ts                       # Zod schemas, DEFAULT_THRESHOLDS & inferred types
-    parseTransactionsCsv.ts          # + .test.ts — csv-parse ingestion, aliases, row quarantine
+    parseTransactionsCsv.ts          # + .test.ts — csv-parse ingestion, aliases, malformed rows
     computeAnomalyFingerprint.ts     # + .test.ts — deterministic anomaly fingerprints
     preserveTriageAcrossRerun.ts     # + .test.ts — preserve triage across threshold re-runs
     detectAnomalies.ts               # + .test.ts — 4 explicit rules + configurable thresholds
@@ -131,7 +131,7 @@ src/
     RunSidebar.tsx                   # Dropzone upload, sample loaders, Analysis History, Rule Thresholds
     SummaryStats.tsx                 # 4 Mantine Stat cards
     AnomalyCharts.tsx                # 2 @mantine/charts visualizations
-    DataQualityPanel.tsx             # Collapsible quarantined rows alert & table
+    DataQualityPanel.tsx             # Collapsible malformed rows alert & table
     SynthesisPanel.tsx               # Verified Facts vs Unverified Hypotheses + Simulate Hallucination
     AnomaliesTable.tsx               # mantine-datatable with filters & sorting
     EvidenceDrawer.tsx               # Slide-over CSV row evidence + triage controls
@@ -150,9 +150,9 @@ data/runs/                           # Local persisted run JSON files (gitignore
 - **File-level guards (proposed):**
   - Reject empty files or files missing required columns (`event_id`, `timestamp`, `account_id`, `amount`, `currency`, `status`) with a clear actionable error listing missing headers. `type` and `country` are optional columns (normalized and validated when present).
   - Enforce safe demo limits (max 5 MB / 20,000 rows) to prevent accidental browser/server hangs.
-- **Row-level validation & quarantine:**
+- **Row-level validation of malformed rows:**
   - Validate each row with Zod: non-empty `event_id` and `account_id`, valid parseable ISO-8601 `timestamp`, finite `amount >= 0`, 3-letter ISO-style `currency` code (uppercased, e.g., `USD`, `EUR`), `status` in `["completed", "failed", "pending", "reversed"]`, and exact column count match against header.
-  - Invalid rows are **never silently dropped** and **never included in numeric calculations**: they are recorded in `dataQuality.quarantinedRows` with `{ lineNumber, reasons, raw }` and summarized by issue count.
+  - Invalid rows are **never silently dropped** and **never included in numeric calculations**: they are recorded in `dataQuality.malformedRows` with `{ lineNumber, reasons, raw }` and summarized by issue count.
 
 ### 5.3 Explicit Detection Rules (`src/engine/detectors.ts`)
 Rule names decided by the user; default thresholds and formulas proposed below:
@@ -186,9 +186,9 @@ Rule names decided by the user; default thresholds and formulas proposed below:
   ```
 - **Deterministic post-verifier (`src/engine/verifier.ts`):** Runs on every synthesis output (Gemini, Demo, and Simulated Hallucination):
   1. **ID grounding:** Every `anomaly_id` referenced in `measured_facts` and `hypotheses` must exist in the run's detected anomalies; when `anomalies.length > 0`, every `measured_facts` entry must cite at least one valid `anomaly_id`.
-  2. **Numeric grounding:** Every number/percentage/amount extracted from `measured_facts` must match a number in the run's computed allowlist (total/valid/quarantined row counts, anomaly totals & per-rule counts, each anomaly's `measuredValue` / `thresholdValue`, row numbers, and rounded variants).
+  2. **Numeric grounding:** Every number/percentage/amount extracted from `measured_facts` must match a number in the run's computed allowlist (total/valid/malformed row counts, anomaly totals & per-rule counts, each anomaly's `measuredValue` / `thresholdValue`, row numbers, and rounded variants).
   3. **Fact vs. hypothesis separation:** Rejects causal or speculative phrasing inside `measured_facts` (e.g., `"caused by"`, `"due to"`, `"because"`, `"fraud"`, `"attack"`, `"bug"`, `"likely"`, `"probably"`, `"suggests"`). Such interpretations belong strictly in `hypotheses`.
-  4. **Data-quality honesty:** If `dataQuality.quarantinedCount > 0`, `data_limitations` must include at least one caveat acknowledging excluded/malformed rows.
+  4. **Data-quality honesty:** If `dataQuality.malformedCount > 0`, `data_limitations` must include at least one caveat acknowledging excluded/malformed rows.
 - **Retry & automatic fallback:**
   - If Gemini returns invalid JSON or fails the post-verifier, retry **once** with the exact verifier error list appended to the prompt.
   - If the retry also fails (or the API times out / errors / hits rate limit), automatically fall back to `DemoSynthesisProvider` and store the full audit record (`provider`, `mode: 'gemini' | 'demo' | 'fallback'`, `attempts`, `verifierPassed`, `violationsCaught`, `fallbackReason`).
@@ -199,10 +199,10 @@ Rule names decided by the user; default thresholds and formulas proposed below:
 - **Run lifecycle:**
   1. Upload CSV or load one of the 3 bundled samples → creates a saved run, runs deterministic ingestion + 4 rules, and runs initial AI synthesis (or Demo Mode).
   2. Select any past run from **Analysis History** (sidebar) to inspect, re-run thresholds, triage, or delete.
-- **Triage actions:** On any anomaly (via Evidence Drawer or quick actions), the operator sets status (`unreviewed` | `confirmed` | `false_positive` | `investigate`) and an optional note. Changes persist immediately to the run JSON.
+- **Triage actions:** On any anomaly (via Evidence Drawer or quick actions), the operator sets status (`unreviewed` | `confirmed` | `false_positive` | `under_scrutiny`) and an optional note. Changes persist immediately to the run JSON.
 - **Live false-positive telemetry:** Derived deterministically from triage:
   - Overall False-Positive Rate = `false_positive / (confirmed + false_positive)` (displays `N/A` until at least one anomaly is triaged as confirmed or false positive).
-  - Per-rule breakdown (Confirmed / False Positive / Investigate / Unreviewed) powers the Breakdown by Rule chart.
+  - Per-rule breakdown (Confirmed / False Positive / Under scrutiny / Unreviewed) powers the Breakdown by Rule chart.
 - **Export (`DownloadTrigger`):** Mantine 9.9's `DownloadTrigger` exports the active run client-side (zero extra download endpoint needed) in two formats:
   - **Markdown report (`.md`):** Human-readable incident summary containing run metadata, data-quality report, active thresholds, verified Measured Facts, Unverified Hypotheses, Data Limitations, anomaly table with CSV line numbers, and operator triage notes.
   - **Audited JSON (`.json`):** Full machine-readable run snapshot including verifier audit trail and triage decisions.
@@ -211,7 +211,7 @@ Rule names decided by the user; default thresholds and formulas proposed below:
 Three deterministic, synthetic CSV datasets (zero real PII):
 1. `clean_baseline.csv` (~80 rows): Normal multi-account payment traffic producing **0 anomalies** under default thresholds (proves low false-positive baseline).
 2. `incident_burst.csv` (~120 rows): Realistic incident scenario containing clear, verifiable examples of all 4 rules (`DUPLICATE_TRANSACTION`, `ABNORMAL_TRANSACTION`, `TOO_MANY_EVENTS`, `REPEATED_FAILURES`).
-3. `corrupted_feed.csv` (~60 rows): Mixes valid transactions and real anomalies with malformed timestamps, negative/non-numeric amounts, missing `account_id`, invalid statuses, and wrong column counts (proves data-quality quarantine and `data_limitations`).
+3. `corrupted_feed.csv` (~60 rows): Mixes valid transactions and real anomalies with malformed timestamps, negative/non-numeric amounts, missing `account_id`, invalid statuses, and wrong column counts (proves malformed-row handling and `data_limitations`).
 
 ### 5.7 Dashboard Layout & UX (Mantine 9)
 - **`AppShell.Header`:** App title, active run name + source badge, AI mode pill (`Gemini Live` / `Demo Mode` / `Fallback Used`), and **Export Report** menu (Markdown / JSON via `DownloadTrigger`).
@@ -224,8 +224,8 @@ Three deterministic, synthetic CSV datasets (zero real PII):
   1. **Summary row (`SimpleGrid` + 4 `Stat` cards with `animate` & `loading`):** Rows Analyzed, Data Quality Issues, Anomalies Flagged, False-Positive Rate.
   2. **Charts row (`SimpleGrid` + 2 `@mantine/charts` charts):**
      - **Activity & Anomalies Over Time** (time-bucketed total transactions vs. anomalous events).
-     - **Breakdown by Rule** (stacked counts of Confirmed / False Positive / Investigate / Unreviewed per rule).
-  3. **Data Quality Panel:** Highlighted alert banner when quarantined rows > 0, expanding to show exact CSV line numbers, failure reasons, and raw row values.
+     - **Breakdown by Rule** (stacked counts of Confirmed / False Positive / Under scrutiny / Unreviewed per rule).
+  3. **Data Quality Panel:** Highlighted alert banner when malformed rows > 0, expanding to show exact CSV line numbers, failure reasons, and raw row values.
   4. **AI Synthesis Panel:**
      - Verification status badge (`Verified` / `Demo Mode` / `Fallback Triggered`), stale indicator when thresholds changed, `Regenerate` button, and `Simulate Hallucination` button.
      - Two clearly separated sections: **Measured Facts (Verified)** with clickable `anomaly_id` badges, and **Unverified Hypotheses** (with `Suggested verification step`) + **Data Limitations**.
@@ -245,7 +245,7 @@ All automated quality gates and pure-function unit tests run offline with zero A
 - `pnpm format:check` (`prettier --check --experimental-cli` with `@prettier/plugin-oxc`)
 - `pnpm test` (`vitest`, colocated `src/**/*.test.ts`), covering:
   - `src/engine/parseTransactionsCsv.test.ts`: valid parsing with exact 1-based line numbers, BOM/CRLF/quoted commas, header aliases, missing required headers, malformed timestamps/amounts/statuses, column-count mismatches, empty/oversized files.
-  - `src/engine/detectAnomalies.test.ts`: each of the 4 rules independently, window merging, `clean_baseline.csv` yielding 0 anomalies, `incident_burst.csv` triggering all 4 rules, `corrupted_feed.csv` triggering quarantine + anomalies, `ABNORMAL_TRANSACTION` small-sample & zero-MAD guards.
+  - `src/engine/detectAnomalies.test.ts`: each of the 4 rules independently, window merging, `clean_baseline.csv` yielding 0 anomalies, `incident_burst.csv` triggering all 4 rules, `corrupted_feed.csv` recording malformed rows and anomalies, `ABNORMAL_TRANSACTION` small-sample & zero-MAD guards.
   - `src/engine/computeAnomalyFingerprint.test.ts` & `src/engine/preserveTriageAcrossRerun.test.ts`: deterministic fingerprinting and triage preservation across threshold re-runs.
   - `src/engine/computeFalsePositiveRate.test.ts`, `src/engine/computeRuleBreakdown.test.ts`, `src/engine/computeTimelineBuckets.test.ts`: telemetry and chart-bucketing pure math.
   - `src/engine/verifySynthesis.test.ts`, `src/engine/generateDeterministicSynthesis.test.ts`, `src/engine/runHallucinationSimulation.test.ts`: grounded synthesis acceptance, invented `anomaly_id`, fabricated numbers, causal phrasing in `measured_facts`, missing `data_limitations`, zero-anomaly runs, and hallucination demo verification.
@@ -274,5 +274,5 @@ All automated quality gates and pure-function unit tests run offline with zero A
 - Standard Mantine color token picks for severity/status badges (keeping Mantine's default theme, palette, and spacing untouched).
 - Automatic time-bucketing granularity (e.g., 5-min, 15-min, hourly, or daily buckets) for the **Activity & Anomalies Over Time** chart based on each CSV's timestamp span.
 - Exact number-extraction regex and rounding tolerance helpers in `verifier.ts` (so long as unit tests cover integers, decimals, comma-formatted numbers, currency prefixes, and percentages).
-- Exact synthetic rows inside the 3 bundled CSVs in `samples/` (so long as `clean_baseline.csv` yields 0 anomalies under defaults, `incident_burst.csv` triggers all 4 rules cleanly, and `corrupted_feed.csv` triggers both data-quality quarantine and anomalies).
+- Exact synthetic rows inside the 3 bundled CSVs in `samples/` (so long as `clean_baseline.csv` yields 0 anomalies under defaults, `incident_burst.csv` triggers all 4 rules cleanly, and `corrupted_feed.csv` triggers both malformed rows and anomalies).
 - Exact TanStack Start v1.170 + Nitro + Vite 8 config wiring details needed for clean `pnpm dev`, `pnpm build`, and `pnpm start`.

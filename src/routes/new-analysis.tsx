@@ -26,7 +26,7 @@ type PendingAction = "bootstrap" | "idle" | "sample" | "upload";
 
 const sampleSubtitles = {
   clean_baseline: "Normal traffic, zero anomalies under workspace settings",
-  corrupted_feed: "Malformed rows quarantined alongside real anomalies",
+  corrupted_feed: "Malformed rows alongside real anomalies",
   incident_burst: "Triggers all four deterministic detection rules",
 } as const satisfies Record<SampleId, string>;
 

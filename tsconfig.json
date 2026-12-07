@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "allowImportingTsExtensions": true,
-    "baseUrl": ".",
     "erasableSyntaxOnly": true,
     "exactOptionalPropertyTypes": true,
     "incremental": true,

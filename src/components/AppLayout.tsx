@@ -131,15 +131,6 @@ export const AppLayout = ({
                 {sourceLabel(run.source)}
               </Badge>
             )}
-            {aiMode === null ? null : (
-              <Badge
-                color={aiModeColors[aiMode]}
-                variant="light"
-                visibleFrom="xs"
-              >
-                {aiModeLabels[aiMode]}
-              </Badge>
-            )}
             {run === null ? null : (
               <Menu position="bottom-end" width={220}>
                 <Menu.Target>

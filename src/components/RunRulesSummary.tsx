@@ -2,11 +2,14 @@ import type { ReactElement } from "react";
 import {
   Accordion,
   Anchor,
+  Button,
   DataList,
-  SimpleGrid,
+  Drawer,
+  Group,
   Stack,
   Text,
 } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
 import { Link } from "@tanstack/react-router";
 import type { RuleId, RuleThresholds } from "@/engine/schemas";
 
@@ -93,26 +96,35 @@ const ruleGroups: readonly RuleGroup[] = [
 export const RunRulesSummary = ({
   thresholds,
 }: RunRulesSummaryProps): ReactElement => {
+  const [isOpen, { close, open }] = useDisclosure(false);
+
   return (
-    <Accordion variant="contained">
-      <Accordion.Item value="thresholds">
-        <Accordion.Control>Rule Thresholds Used</Accordion.Control>
-        <Accordion.Panel>
-          <Stack gap="md">
-            <Text c="dimmed" size="sm">
-              This run keeps the thresholds it was created with. Change{" "}
-              <Anchor component={Link} to="/settings">
-                Settings
-              </Anchor>{" "}
-              to affect future analyses.
-            </Text>
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-              {ruleGroups.map((group) => {
-                return (
-                  <Stack key={group.rule} gap="xs">
-                    <Text fw={700} size="sm">
-                      {group.rule}
-                    </Text>
+    <>
+      <Group>
+        <Button variant="default" onClick={open}>
+          Rule Thresholds Used
+        </Button>
+      </Group>
+      <Drawer
+        opened={isOpen}
+        position="right"
+        title="Rule Thresholds Used"
+        onClose={close}
+      >
+        <Stack gap="md">
+          <Text c="dimmed" size="sm">
+            This run keeps the thresholds it was created with. Change{" "}
+            <Anchor component={Link} to="/settings">
+              Settings
+            </Anchor>{" "}
+            to affect future analyses.
+          </Text>
+          <Accordion variant="contained">
+            {ruleGroups.map((group) => {
+              return (
+                <Accordion.Item key={group.rule} value={group.rule}>
+                  <Accordion.Control>{group.rule}</Accordion.Control>
+                  <Accordion.Panel>
                     <DataList withDivider size="sm">
                       {group.fields.map((field) => {
                         return (
@@ -127,13 +139,13 @@ export const RunRulesSummary = ({
                         );
                       })}
                     </DataList>
-                  </Stack>
-                );
-              })}
-            </SimpleGrid>
-          </Stack>
-        </Accordion.Panel>
-      </Accordion.Item>
-    </Accordion>
+                  </Accordion.Panel>
+                </Accordion.Item>
+              );
+            })}
+          </Accordion>
+        </Stack>
+      </Drawer>
+    </>
   );
 };

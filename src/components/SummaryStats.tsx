@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { DataList } from "@mantine/core";
+import { DataList, Paper, Stack, Title } from "@mantine/core";
 import { computeFalsePositiveRate } from "@/engine/computeFalsePositiveRate";
 import type { AnalysisRun } from "@/engine/schemas";
 
@@ -39,39 +39,46 @@ export const SummaryStats = ({
   const falsePositiveRate = computeFalsePositiveRate(run.triage, run.anomalies);
 
   return (
-    <DataList
-      orientation="vertical"
-      size="lg"
-      style={{ opacity: loading ? 0.6 : 1 }}
-    >
-      <DataList.Item>
-        <DataList.ItemLabel>Preset</DataList.ItemLabel>
-        <DataList.ItemValue>{formatPreset(run.sampleId)}</DataList.ItemValue>
-      </DataList.Item>
-      <DataList.Item>
-        <DataList.ItemLabel>Rows Analyzed</DataList.ItemLabel>
-        <DataList.ItemValue>
-          {formatCount(run.dataQuality.totalRows)}
-        </DataList.ItemValue>
-      </DataList.Item>
-      <DataList.Item>
-        <DataList.ItemLabel>Data Quality Issues</DataList.ItemLabel>
-        <DataList.ItemValue>
-          {formatCount(run.dataQuality.quarantinedCount)}
-        </DataList.ItemValue>
-      </DataList.Item>
-      <DataList.Item>
-        <DataList.ItemLabel>Anomalies Flagged</DataList.ItemLabel>
-        <DataList.ItemValue>
-          {formatCount(run.anomalies.length)}
-        </DataList.ItemValue>
-      </DataList.Item>
-      <DataList.Item>
-        <DataList.ItemLabel>False-Positive Rate</DataList.ItemLabel>
-        <DataList.ItemValue>
-          {formatFalsePositiveRate(falsePositiveRate)}
-        </DataList.ItemValue>
-      </DataList.Item>
-    </DataList>
+    <Paper withBorder p="sm">
+      <Stack gap="sm">
+        <Title order={3}>Summary</Title>
+        <DataList
+          orientation="vertical"
+          size="lg"
+          style={{ opacity: loading ? 0.6 : 1 }}
+        >
+          <DataList.Item>
+            <DataList.ItemLabel>Preset</DataList.ItemLabel>
+            <DataList.ItemValue>
+              {formatPreset(run.sampleId)}
+            </DataList.ItemValue>
+          </DataList.Item>
+          <DataList.Item>
+            <DataList.ItemLabel>Rows Analyzed</DataList.ItemLabel>
+            <DataList.ItemValue>
+              {formatCount(run.dataQuality.totalRows)}
+            </DataList.ItemValue>
+          </DataList.Item>
+          <DataList.Item>
+            <DataList.ItemLabel>Data Quality Issues</DataList.ItemLabel>
+            <DataList.ItemValue>
+              {formatCount(run.dataQuality.quarantinedCount)}
+            </DataList.ItemValue>
+          </DataList.Item>
+          <DataList.Item>
+            <DataList.ItemLabel>Anomalies Flagged</DataList.ItemLabel>
+            <DataList.ItemValue>
+              {formatCount(run.anomalies.length)}
+            </DataList.ItemValue>
+          </DataList.Item>
+          <DataList.Item>
+            <DataList.ItemLabel>False-Positive Rate</DataList.ItemLabel>
+            <DataList.ItemValue>
+              {formatFalsePositiveRate(falsePositiveRate)}
+            </DataList.ItemValue>
+          </DataList.Item>
+        </DataList>
+      </Stack>
+    </Paper>
   );
 };

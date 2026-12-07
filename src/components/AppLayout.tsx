@@ -23,18 +23,6 @@ interface AppLayoutProps {
   run: AnalysisRun | null;
 }
 
-const aiModeLabels = {
-  demo: "Demo Mode",
-  fallback: "Fallback Used",
-  gemini: "Gemini Live",
-} as const satisfies Record<SynthesisAudit["mode"], string>;
-
-const aiModeColors = {
-  demo: "blue",
-  fallback: "orange",
-  gemini: "teal",
-} as const satisfies Record<SynthesisAudit["mode"], string>;
-
 const reportFileBase = (name: string): string => {
   const cleaned = name
     .trim()
@@ -59,13 +47,11 @@ const sourceLabel = (source: AnalysisRun["source"]): string => {
 
 export const AppLayout = ({
   children,
-  configuredAiMode,
   navbar,
   navbarOpened,
   onNavbarToggle,
   run,
 }: AppLayoutProps): ReactElement => {
-  const aiMode = run?.synthesis.audit.mode ?? configuredAiMode;
   const fileBase = run === null ? "anomaly-report" : reportFileBase(run.name);
 
   return (

@@ -7,7 +7,6 @@ import {
   DownloadTrigger,
   Group,
   Menu,
-  ScrollArea,
   Text,
 } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
@@ -76,7 +75,7 @@ export const AppLayout = ({
       navbar={{
         breakpoint: "md",
         collapsed: { mobile: !navbarOpened },
-        width: 290,
+        width: 260,
       }}
     >
       <AppShell.Header>
@@ -189,11 +188,7 @@ export const AppLayout = ({
           </Group>
         </Group>
       </AppShell.Header>
-      <AppShell.Navbar p="md">
-        <ScrollArea offsetScrollbars h="100%" type="auto">
-          {navbar}
-        </ScrollArea>
-      </AppShell.Navbar>
+      <AppShell.Navbar>{navbar}</AppShell.Navbar>
       <AppShell.Main>{children}</AppShell.Main>
     </AppShell>
   );

@@ -11,7 +11,6 @@ import {
   Center,
   Loader,
   Paper,
-  SimpleGrid,
   Stack,
   Text,
   Title,
@@ -24,9 +23,11 @@ import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { AppLayout } from "@/components/AppLayout";
 import { DataQualityPanel } from "@/components/DataQualityPanel";
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
+import { NewAnalysisPanel } from "@/components/NewAnalysisPanel";
 import { RunSidebar } from "@/components/RunSidebar";
 import { SummaryStats } from "@/components/SummaryStats";
 import { SynthesisPanel } from "@/components/SynthesisPanel";
+import { ThresholdsPanel } from "@/components/ThresholdsPanel";
 import { computeFalsePositiveRate } from "@/engine/computeFalsePositiveRate";
 import {
   type AnalysisRun,
@@ -48,6 +49,7 @@ import { simulateHallucinationFn } from "@/server/functions/simulateHallucinatio
 import { updateTriageFn } from "@/server/functions/updateTriageFn";
 
 type SampleId = "clean_baseline" | "corrupted_feed" | "incident_burst";
+type WorkspaceView = "new" | "overview" | "thresholds";
 
 interface SampleChoice {
   description: string;
@@ -68,9 +70,9 @@ type PendingAction =
   | "upload";
 
 const sampleSubtitles = {
-  clean_baseline: "Normal traffic, zero anomalies",
-  corrupted_feed: "Malformed rows and real anomalies",
-  incident_burst: "All four detection rules",
+  clean_baseline: "Normal traffic, zero anomalies under default rules",
+  corrupted_feed: "Malformed rows quarantined alongside real anomalies",
+  incident_burst: "Triggers all four deterministic detection rules",
 } as const satisfies Record<SampleId, string>;
 
 const defaultSamples: readonly SampleChoice[] = [
@@ -99,6 +101,7 @@ const sampleIdList: readonly string[] = [
 
 const isSampleId = (value: string): value is SampleId =>
   sampleIdList.includes(value);
+
 const readMessage = (error: unknown): string | null => {
   if (typeof error === "string" && error.trim().length > 0) {
     return error.trim();
@@ -181,12 +184,13 @@ const upsertSummary = (
   );
 };
 
-interface InlineInterface {
+interface SampleMetaLike {
   description: string;
   id: string;
   label: string;
 }
-const mapSamples = (samples: readonly InlineInterface[]): SampleChoice[] => {
+
+const mapSamples = (samples: readonly SampleMetaLike[]): SampleChoice[] => {
   const mapped: SampleChoice[] = [];
 
   for (const sample of samples) {
@@ -218,7 +222,9 @@ const runRefreshActions: readonly PendingAction[] = [
 const tableLoadingActions: readonly PendingAction[] = ["open-run", "rerun"];
 
 const IndexPage = (): ReactElement => {
-  const [isNavbarOpen, { toggle: toggleNavbar }] = useDisclosure(false);
+  const [isNavbarOpen, { close: closeNavbar, toggle: toggleNavbar }] =
+    useDisclosure(false);
+  const [activeView, setActiveView] = useState<WorkspaceView>("new");
   const [pending, setPending] = useState<PendingAction>("bootstrap");
   const [error, setError] = useState<string | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -324,11 +330,13 @@ const IndexPage = (): ReactElement => {
       if (bootstrap.activeRun === null) {
         activeRunRef.current = null;
         setActiveRun(null);
+        setActiveView("new");
 
         return;
       }
 
       commitRun(bootstrap.activeRun);
+      setActiveView("overview");
     });
   }, [commitRun, start]);
 
@@ -342,6 +350,142 @@ const IndexPage = (): ReactElement => {
     return run;
   };
 
+  const handleLoadSample = (sampleId: SampleId): void => {
+    setPendingSampleId(sampleId);
+    start("sample", async (token) => {
+      const run = await analyzeSampleFn({ data: { sampleId } });
+
+      if (token !== generation.current) {
+        return;
+      }
+
+      commitRun(run);
+      setActiveView("overview");
+      closeNavbar();
+    });
+  };
+
+  const handleUploadCsv = (fileName: string, csvText: string): void => {
+    start("upload", async (token) => {
+      const run = await analyzeCsvFn({ data: { csvText, fileName } });
+
+      if (token !== generation.current) {
+        return;
+      }
+
+      commitRun(run);
+      setActiveView("overview");
+      closeNavbar();
+    });
+  };
+
+  const handleSelectRun = (runId: string): void => {
+    if (runId === activeRunRef.current?.id) {
+      setActiveView("overview");
+      closeNavbar();
+
+      return;
+    }
+
+    start("open-run", async (token) => {
+      const run = await getRunFn({ data: { runId } });
+
+      if (token !== generation.current) {
+        return;
+      }
+
+      if (run === null) {
+        setError("That saved run could not be opened.");
+
+        return;
+      }
+
+      commitRun(run);
+      setActiveView("overview");
+      closeNavbar();
+    });
+  };
+
+  const handleDeleteRun = (runId: string): void => {
+    setPendingDeleteId(runId);
+    start("delete", async (token) => {
+      const isDeleted = await deleteRunFn({ data: { runId } });
+
+      if (token !== generation.current) {
+        return;
+      }
+
+      if (!isDeleted) {
+        setError(
+          "That run could not be deleted. It may already have been removed.",
+        );
+      }
+
+      const isActiveRun = activeRunRef.current?.id === runId;
+      const remaining = runs.filter((item) => item.id !== runId);
+
+      setRuns(remaining);
+
+      if (!isActiveRun) {
+        return;
+      }
+
+      activeRunRef.current = null;
+      setActiveRun(null);
+      setSimulation(null);
+      selectedIdRef.current = null;
+      setSelectedAnomalyId(null);
+      setIsDrawerOpen(false);
+
+      const nextRun = remaining[0];
+
+      if (nextRun === undefined) {
+        setActiveView("new");
+
+        return;
+      }
+
+      const opened = await getRunFn({ data: { runId: nextRun.id } });
+
+      if (token !== generation.current) {
+        return;
+      }
+
+      if (opened === null) {
+        setError("The next saved run could not be opened.");
+        setActiveView("new");
+
+        return;
+      }
+
+      commitRun(opened);
+    });
+  };
+
+  const handleRerunThresholds = (): void => {
+    const run = requireActiveRun();
+
+    if (run === null) {
+      return;
+    }
+
+    setSimulation(null);
+    start("rerun", async (token) => {
+      const updated = await rerunThresholdsFn({
+        data: { runId: run.id, thresholds },
+      });
+
+      if (token !== generation.current) {
+        return;
+      }
+
+      commitRun(updated);
+      setActiveView("overview");
+    });
+  };
+
+  const effectiveAiMode = activeRun?.synthesis.audit.mode ?? configuredAiMode;
+
   return (
     <AppLayout
       configuredAiMode={configuredAiMode}
@@ -349,138 +493,18 @@ const IndexPage = (): ReactElement => {
       run={activeRun}
       navbar={
         <RunSidebar
+          activeRunAnomalyCount={activeRun?.anomalies.length ?? null}
           activeRunId={activeRun?.id ?? null}
+          activeView={activeView}
+          aiMode={effectiveAiMode}
           busy={pending !== "idle"}
           pendingDeleteId={pendingDeleteId}
-          pendingSampleId={pendingSampleId}
-          rerunLoading={pending === "rerun"}
           runs={runs}
-          samples={samples}
-          savedThresholds={activeRun?.thresholds ?? null}
-          thresholds={thresholds}
-          uploadLoading={pending === "upload"}
-          onThresholdsChange={setThresholds}
-          onDeleteRun={(runId) => {
-            setPendingDeleteId(runId);
-            start("delete", async (token) => {
-              const isDeleted = await deleteRunFn({ data: { runId } });
-
-              if (token !== generation.current) {
-                return;
-              }
-
-              if (!isDeleted) {
-                setError(
-                  "That run could not be deleted. It may already have been removed.",
-                );
-              }
-
-              const isActiveRun = activeRunRef.current?.id === runId;
-              const remaining = runs.filter((item) => item.id !== runId);
-
-              setRuns(remaining);
-
-              if (!isActiveRun) {
-                return;
-              }
-
-              activeRunRef.current = null;
-              setActiveRun(null);
-              setSimulation(null);
-              selectedIdRef.current = null;
-              setSelectedAnomalyId(null);
-              setIsDrawerOpen(false);
-
-              const nextRun = remaining[0];
-
-              if (nextRun === undefined) {
-                return;
-              }
-
-              const opened = await getRunFn({ data: { runId: nextRun.id } });
-
-              if (token !== generation.current) {
-                return;
-              }
-
-              if (opened === null) {
-                setError("The next saved run could not be opened.");
-
-                return;
-              }
-
-              commitRun(opened);
-            });
-          }}
-          onLoadSample={(sampleId) => {
-            setPendingSampleId(sampleId);
-            start("sample", async (token) => {
-              const run = await analyzeSampleFn({ data: { sampleId } });
-
-              if (token !== generation.current) {
-                return;
-              }
-
-              commitRun(run);
-            });
-          }}
-          onRejectUpload={(message) => {
-            setError(message);
-          }}
-          onResetDefaults={() => {
-            setThresholds(DEFAULT_THRESHOLDS);
-          }}
-          onRerun={() => {
-            const run = requireActiveRun();
-
-            if (run === null) {
-              return;
-            }
-
-            setSimulation(null);
-            start("rerun", async (token) => {
-              const updated = await rerunThresholdsFn({
-                data: { runId: run.id, thresholds },
-              });
-
-              if (token !== generation.current) {
-                return;
-              }
-
-              commitRun(updated);
-            });
-          }}
-          onSelectRun={(runId) => {
-            if (runId === activeRunRef.current?.id) {
-              return;
-            }
-
-            start("open-run", async (token) => {
-              const run = await getRunFn({ data: { runId } });
-
-              if (token !== generation.current) {
-                return;
-              }
-
-              if (run === null) {
-                setError("That saved run could not be opened.");
-
-                return;
-              }
-
-              commitRun(run);
-            });
-          }}
-          onUploadCsv={(fileName, csvText) => {
-            start("upload", async (token) => {
-              const run = await analyzeCsvFn({ data: { csvText, fileName } });
-
-              if (token !== generation.current) {
-                return;
-              }
-
-              commitRun(run);
-            });
+          onDeleteRun={handleDeleteRun}
+          onSelectRun={handleSelectRun}
+          onSelectView={(view) => {
+            setActiveView(view);
+            closeNavbar();
           }}
         />
       }
@@ -500,58 +524,69 @@ const IndexPage = (): ReactElement => {
             {error}
           </Alert>
         )}
+
         {pending === "bootstrap" ? (
           <Center mih={240}>
             <Loader />
           </Center>
         ) : null}
-        {pending !== "bootstrap" && activeRun === null && runs.length === 0 ? (
+
+        {pending !== "bootstrap" && activeView === "new" ? (
+          <NewAnalysisPanel
+            busy={pending !== "idle"}
+            pendingSampleId={pendingSampleId}
+            samples={samples}
+            uploadLoading={pending === "upload"}
+            onLoadSample={handleLoadSample}
+            onUploadCsv={handleUploadCsv}
+            onRejectUpload={(message) => {
+              setError(message);
+            }}
+          />
+        ) : null}
+
+        {pending !== "bootstrap" && activeView === "thresholds" ? (
+          <ThresholdsPanel
+            activeRunName={activeRun?.name ?? null}
+            busy={pending !== "idle"}
+            rerunLoading={pending === "rerun"}
+            savedThresholds={activeRun?.thresholds ?? null}
+            thresholds={thresholds}
+            onRerun={handleRerunThresholds}
+            onThresholdsChange={setThresholds}
+            onResetDefaults={() => {
+              setThresholds(DEFAULT_THRESHOLDS);
+            }}
+          />
+        ) : null}
+
+        {pending !== "bootstrap" &&
+        activeView === "overview" &&
+        activeRun === null ? (
           <Paper withBorder p="xl" radius="md">
-            <Stack gap="md">
-              <Title order={2}>Welcome</Title>
-              <Text>
-                Upload a CSV from the sidebar, or start from a bundled sample.
-                Files must be text/csv and stay under 5 MB.
+            <Stack align="flex-start" gap="sm">
+              <Title order={2} size="h3">
+                No analysis selected
+              </Title>
+              <Text c="dimmed" size="sm">
+                Start a new analysis or pick a saved run from Recent Runs in the
+                sidebar.
               </Text>
-              <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                {samples.map((sample) => {
-                  return (
-                    <Button
-                      key={sample.id}
-                      loading={pendingSampleId === sample.id}
-                      variant="light"
-                      disabled={
-                        pending !== "idle" && pendingSampleId !== sample.id
-                      }
-                      onClick={() => {
-                        setPendingSampleId(sample.id);
-                        start("sample", async (token) => {
-                          const run = await analyzeSampleFn({
-                            data: { sampleId: sample.id },
-                          });
-
-                          if (token !== generation.current) {
-                            return;
-                          }
-
-                          commitRun(run);
-                        });
-                      }}
-                    >
-                      {sample.label}
-                    </Button>
-                  );
-                })}
-              </SimpleGrid>
+              <Button
+                variant="light"
+                onClick={() => {
+                  setActiveView("new");
+                }}
+              >
+                New Analysis
+              </Button>
             </Stack>
           </Paper>
         ) : null}
-        {pending !== "bootstrap" && activeRun === null && runs.length > 0 ? (
-          <Paper withBorder p="md" radius="md">
-            <Text>Select a run from Analysis History.</Text>
-          </Paper>
-        ) : null}
-        {activeRun === null ? null : (
+
+        {pending !== "bootstrap" &&
+        activeView === "overview" &&
+        activeRun !== null ? (
           <>
             <SummaryStats
               run={activeRun}
@@ -691,7 +726,7 @@ const IndexPage = (): ReactElement => {
               }}
             />
           </>
-        )}
+        ) : null}
       </Stack>
     </AppLayout>
   );

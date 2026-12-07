@@ -25,15 +25,11 @@ export const WorkspaceBreadcrumbs = (): ReactElement | null => {
           item.to === undefined ? item.label : `${item.to}-${item.label}`;
 
         if (isCurrentPage || item.to === undefined) {
-          return (
-            <Text key={itemKey} size="sm">
-              {item.label}
-            </Text>
-          );
+          return <Text key={itemKey}>{item.label}</Text>;
         }
 
         return (
-          <Anchor key={itemKey} component={Link} size="sm" to={item.to}>
+          <Anchor key={itemKey} component={Link} to={item.to}>
             {item.label}
           </Anchor>
         );

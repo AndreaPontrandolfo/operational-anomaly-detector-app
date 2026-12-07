@@ -86,6 +86,7 @@ const toRunSummary = (run: AnalysisRun): RunSummary => {
     id: run.id,
     name: run.name,
     quarantinedCount: run.dataQuality.quarantinedCount,
+    ...(run.sampleId === undefined ? {} : { sampleId: run.sampleId }),
     source: run.source,
     totalRows: run.dataQuality.totalRows,
     updatedAt: run.updatedAt,

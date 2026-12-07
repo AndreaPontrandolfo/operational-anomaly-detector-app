@@ -1,6 +1,6 @@
 import { DataTable } from "mantine-datatable";
 import { type ReactElement, useState } from "react";
-import { ActionIcon, Badge, Button, Group, Text } from "@mantine/core";
+import { ActionIcon, Anchor, Badge } from "@mantine/core";
 import { IconTrash } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { RunSummary } from "@/engine/schemas";
@@ -25,12 +25,18 @@ const formatTimestamp = (iso: string): string => {
   });
 };
 
-const formatSource = (source: RunSummary["source"]): string => {
-  if (source === "sample") {
-    return "Sample";
+const presetLabels = {
+  clean_baseline: "Clean Baseline",
+  corrupted_feed: "Corrupted Feed",
+  incident_burst: "Incident Burst",
+} as const;
+
+const formatPreset = (sampleId: string | undefined): string => {
+  if (sampleId !== undefined && Object.hasOwn(presetLabels, sampleId)) {
+    return presetLabels[sampleId as keyof typeof presetLabels];
   }
 
-  return "Upload";
+  return "None";
 };
 
 const formatFalsePositiveRate = (
@@ -67,13 +73,29 @@ export const HistoryRunsTable = ({
       page={page}
       columns={[
         {
-          accessor: "name",
-          title: "Run",
+          accessor: "id",
+          title: "ID",
           render: (run) => {
             return (
-              <Text fw={600} lineClamp={1} size="sm">
-                {run.name}
-              </Text>
+              <Anchor
+                component={Link}
+                ff="monospace"
+                size="sm"
+                to={`/runs/${run.id}`}
+              >
+                {run.id}
+              </Anchor>
+            );
+          },
+        },
+        {
+          accessor: "sampleId",
+          title: "Preset",
+          render: (run) => {
+            return (
+              <Badge color="gray" tt="none" variant="light">
+                {formatPreset(run.sampleId)}
+              </Badge>
             );
           },
         },
@@ -81,17 +103,6 @@ export const HistoryRunsTable = ({
           accessor: "createdAt",
           title: "Created",
           render: (run) => formatTimestamp(run.createdAt),
-        },
-        {
-          accessor: "source",
-          title: "Source",
-          render: (run) => {
-            return (
-              <Badge color="gray" variant="light">
-                {formatSource(run.source)}
-              </Badge>
-            );
-          },
         },
         {
           accessor: "totalRows",
@@ -113,28 +124,18 @@ export const HistoryRunsTable = ({
           title: "",
           render: (run) => {
             return (
-              <Group gap="xs" justify="flex-end" wrap="nowrap">
-                <Button
-                  component={Link}
-                  size="compact-xs"
-                  to={`/runs/${run.id}`}
-                  variant="light"
-                >
-                  Open
-                </Button>
-                <ActionIcon
-                  aria-label={`Delete ${run.name}`}
-                  color="gray"
-                  disabled={busy && pendingDeleteId !== run.id}
-                  loading={pendingDeleteId === run.id}
-                  variant="subtle"
-                  onClick={() => {
-                    onDeleteRun(run.id);
-                  }}
-                >
-                  <IconTrash size={16} />
-                </ActionIcon>
-              </Group>
+              <ActionIcon
+                aria-label={`Delete ${run.name}`}
+                color="red"
+                disabled={busy && pendingDeleteId !== run.id}
+                loading={pendingDeleteId === run.id}
+                variant="subtle"
+                onClick={() => {
+                  onDeleteRun(run.id);
+                }}
+              >
+                <IconTrash size={16} />
+              </ActionIcon>
             );
           },
         },

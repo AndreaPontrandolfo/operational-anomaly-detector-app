@@ -269,6 +269,7 @@ const runSummarySchema = z.strictObject({
   id: z.string().trim().min(1),
   name: z.string().trim().min(1),
   quarantinedCount: z.int().nonnegative(),
+  sampleId: z.string().trim().min(1).optional(),
   source: sourceSchema,
   totalRows: z.int().nonnegative(),
   updatedAt: z.string().trim().min(1),

@@ -1,5 +1,13 @@
 import type { ReactElement } from "react";
-import { Badge, Group, Paper, Stack, Text, Title } from "@mantine/core";
+import {
+  Badge,
+  Group,
+  Paper,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from "@mantine/core";
 import { AnomaliesTable } from "@/components/AnomaliesTable";
 import { AnomalyCharts } from "@/components/AnomalyCharts";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
@@ -98,14 +106,16 @@ export const RunOverviewPage = ({
       <RunRulesSummary thresholds={thresholds} />
       <AnomalyCharts run={run} />
       <DataQualityPanel dataQuality={dataQuality} />
-      <AppErrorBoundary>
-        <SynthesisPanel
-          synthesisAudit={synthesis.audit}
-          synthesisContent={synthesis.content}
-          onSelectAnomaly={onSelectAnomaly}
-        />
-      </AppErrorBoundary>
-      {renderVerifiedFacts(measuredFacts, onSelectAnomaly)}
+      <SimpleGrid cols={{ base: 1, lg: 2 }}>
+        {renderVerifiedFacts(measuredFacts, onSelectAnomaly)}
+        <AppErrorBoundary>
+          <SynthesisPanel
+            synthesisAudit={synthesis.audit}
+            synthesisContent={synthesis.content}
+            onSelectAnomaly={onSelectAnomaly}
+          />
+        </AppErrorBoundary>
+      </SimpleGrid>
       <Paper withBorder p="sm" radius="md">
         <Stack gap="sm">
           <Title order={2} size="h4">

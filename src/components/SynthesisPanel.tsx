@@ -118,19 +118,22 @@ export const SynthesisPanel = ({
           ) : (
             synthesisContent.hypotheses.map((item) => {
               return (
-                <Stack
+                <Paper
+                  withBorder
+                  p="xs"
                   key={`${item.hypothesis}::${item.suggested_check}`}
-                  gap={6}
                 >
-                  <Text size="sm">{item.hypothesis}</Text>
-                  <Text size="sm">
-                    <Text span fw={600}>
-                      Suggested check:{" "}
+                  <Stack gap="xs">
+                    {anomalyPills(item.related_anomaly_ids, onSelectAnomaly)}
+                    <Text size="sm">{item.hypothesis}</Text>
+                    <Text size="sm">
+                      <Text span fw={600}>
+                        Suggested check:{" "}
+                      </Text>
+                      {item.suggested_check}
                     </Text>
-                    {item.suggested_check}
-                  </Text>
-                  {anomalyPills(item.related_anomaly_ids, onSelectAnomaly)}
-                </Stack>
+                  </Stack>
+                </Paper>
               );
             })
           )}

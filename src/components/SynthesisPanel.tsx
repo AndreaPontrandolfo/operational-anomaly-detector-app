@@ -339,15 +339,17 @@ export const SynthesisPanel = ({
         </SimpleGrid>
 
         <Stack gap="xs">
-          <Button
-            size="compact-sm"
-            variant="subtle"
-            onClick={() => {
-              setIsAuditOpen((isOpen) => !isOpen);
-            }}
-          >
-            {isAuditOpen ? "Hide Verification Audit" : "Verification Audit"}
-          </Button>
+          <Group>
+            <Button
+              size="compact-sm"
+              variant="subtle"
+              onClick={() => {
+                setIsAuditOpen((isOpen) => !isOpen);
+              }}
+            >
+              {isAuditOpen ? "Hide Verification Audit" : "Verification Audit"}
+            </Button>
+          </Group>
           <Collapse expanded={isAuditOpen}>
             <Stack gap={4}>
               <Text size="sm">Provider: {synthesisAudit.provider}</Text>

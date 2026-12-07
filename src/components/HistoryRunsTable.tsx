@@ -93,7 +93,7 @@ export const HistoryRunsTable = ({
           title: "Preset",
           render: (run) => {
             return (
-              <Badge color="gray" tt="none" variant="light">
+              <Badge tt="none" variant="light">
                 {formatPreset(run.sampleId)}
               </Badge>
             );

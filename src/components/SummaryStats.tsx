@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import { Paper, SimpleGrid, Stat } from "@mantine/core";
+import { DataList } from "@mantine/core";
 import { computeFalsePositiveRate } from "@/engine/computeFalsePositiveRate";
 import type { AnalysisRun } from "@/engine/schemas";
 
@@ -8,69 +8,70 @@ interface SummaryStatsProps {
   run: AnalysisRun;
 }
 
+const presetLabels = {
+  clean_baseline: "Clean Baseline",
+  corrupted_feed: "Corrupted Feed",
+  incident_burst: "Incident Burst",
+} as const;
+
+const formatPreset = (sampleId: string | undefined): string => {
+  if (sampleId !== undefined && Object.hasOwn(presetLabels, sampleId)) {
+    return presetLabels[sampleId as keyof typeof presetLabels];
+  }
+
+  return "None";
+};
+
+const formatCount = (value: number): string => value.toLocaleString();
+
+const formatFalsePositiveRate = (falsePositiveRate: number | null): string => {
+  if (falsePositiveRate === null) {
+    return "N/A";
+  }
+
+  return `${(falsePositiveRate * 100).toFixed(1)}%`;
+};
+
 export const SummaryStats = ({
   loading,
   run,
 }: SummaryStatsProps): ReactElement => {
   const falsePositiveRate = computeFalsePositiveRate(run.triage, run.anomalies);
-  const issueColor = run.dataQuality.quarantinedCount > 0 ? "yellow" : "green";
-  const anomalyColor = run.anomalies.length > 0 ? "red" : "green";
 
   return (
-    <SimpleGrid cols={{ base: 1, lg: 4, sm: 2 }}>
-      <Paper withBorder p="md" radius="md">
-        <Stat
-          animate
-          thousandSeparator
-          color="blue"
-          label="Rows Analyzed"
-          loading={loading}
-          value={run.dataQuality.totalRows}
-        />
-      </Paper>
-      <Paper withBorder p="md" radius="md">
-        <Stat
-          animate
-          thousandSeparator
-          color={issueColor}
-          label="Data Quality Issues"
-          loading={loading}
-          value={run.dataQuality.quarantinedCount}
-        />
-      </Paper>
-      <Paper withBorder p="md" radius="md">
-        <Stat
-          animate
-          thousandSeparator
-          color={anomalyColor}
-          label="Anomalies Flagged"
-          loading={loading}
-          value={run.anomalies.length}
-        />
-      </Paper>
-      <Paper withBorder p="md" radius="md">
-        {falsePositiveRate === null ? (
-          <Stat
-            animate
-            thousandSeparator
-            color="gray"
-            label="False-Positive Rate"
-            loading={loading}
-            value="N/A"
-          />
-        ) : (
-          <Stat
-            animate
-            thousandSeparator
-            color="orange"
-            decimalScale={1}
-            label="False-Positive Rate"
-            loading={loading}
-            suffix="%"
-            value={falsePositiveRate * 100}
-          />
-        )}
-      </Paper>
-    </SimpleGrid>
+    <DataList
+      orientation="vertical"
+      size="lg"
+      style={{ opacity: loading ? 0.6 : 1 }}
+    >
+      <DataList.Item>
+        <DataList.ItemLabel>Preset</DataList.ItemLabel>
+        <DataList.ItemValue>{formatPreset(run.sampleId)}</DataList.ItemValue>
+      </DataList.Item>
+      <DataList.Item>
+        <DataList.ItemLabel>Rows Analyzed</DataList.ItemLabel>
+        <DataList.ItemValue>
+          {formatCount(run.dataQuality.totalRows)}
+        </DataList.ItemValue>
+      </DataList.Item>
+      <DataList.Item>
+        <DataList.ItemLabel>Data Quality Issues</DataList.ItemLabel>
+        <DataList.ItemValue>
+          {formatCount(run.dataQuality.quarantinedCount)}
+        </DataList.ItemValue>
+      </DataList.Item>
+      <DataList.Item>
+        <DataList.ItemLabel>Anomalies Flagged</DataList.ItemLabel>
+        <DataList.ItemValue>
+          {formatCount(run.anomalies.length)}
+        </DataList.ItemValue>
+      </DataList.Item>
+      <DataList.Item>
+        <DataList.ItemLabel>False-Positive Rate</DataList.ItemLabel>
+        <DataList.ItemValue>
+          {formatFalsePositiveRate(falsePositiveRate)}
+        </DataList.ItemValue>
+      </DataList.Item>
+    </DataList>
   );
 };

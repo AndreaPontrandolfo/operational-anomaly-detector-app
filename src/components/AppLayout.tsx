@@ -1,18 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
-import {
-  AppShell,
-  Badge,
-  Burger,
-  Button,
-  DownloadTrigger,
-  Group,
-  Menu,
-  Text,
-} from "@mantine/core";
-import { IconDownload } from "@tabler/icons-react";
+import { AppShell, Burger, Group, Text } from "@mantine/core";
+import { ExportReportButton } from "@/components/ExportReportButton";
 import { WorkspaceBreadcrumbs } from "@/components/WorkspaceBreadcrumbs";
-import { buildJsonReport } from "@/engine/buildJsonReport";
-import { buildMarkdownReport } from "@/engine/buildMarkdownReport";
 import type { AnalysisRun } from "@/engine/schemas";
 
 interface AppLayoutProps {
@@ -23,28 +12,6 @@ interface AppLayoutProps {
   run: AnalysisRun | null;
 }
 
-const reportFileBase = (name: string): string => {
-  const cleaned = name
-    .trim()
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "");
-
-  if (cleaned.length === 0) {
-    return "anomaly-report";
-  }
-
-  return cleaned.slice(0, 80);
-};
-
-const sourceLabel = (source: AnalysisRun["source"]): string => {
-  if (source === "sample") {
-    return "Sample";
-  }
-
-  return "Upload";
-};
-
 export const AppLayout = ({
   children,
   navbar,
@@ -52,8 +19,6 @@ export const AppLayout = ({
   onNavbarToggle,
   run,
 }: AppLayoutProps): ReactElement => {
-  const fileBase = run === null ? "anomaly-report" : reportFileBase(run.name);
-
   return (
     <AppShell
       header={{ height: 60 }}
@@ -65,105 +30,30 @@ export const AppLayout = ({
       }}
     >
       <AppShell.Header>
-        <Group
-          h="100%"
-          justify="space-between"
-          px="md"
-          wrap="nowrap"
-          style={{ overflow: "hidden" }}
-        >
-          <Group
-            gap="sm"
-            wrap="nowrap"
-            style={{ flex: "1 1 auto", minWidth: 0 }}
+        <Group h="100%" px="md" wrap="nowrap" style={{ overflow: "hidden" }}>
+          <Burger
+            aria-label={navbarOpened ? "Close navigation" : "Open navigation"}
+            hiddenFrom="md"
+            opened={navbarOpened}
+            size="sm"
+            onClick={onNavbarToggle}
+          />
+          <Text
+            component="h1"
+            fw={700}
+            lineClamp={1}
+            my={0}
+            size="sm"
+            style={{ minWidth: 0 }}
           >
-            <Burger
-              aria-label={navbarOpened ? "Close navigation" : "Open navigation"}
-              hiddenFrom="md"
-              opened={navbarOpened}
-              size="sm"
-              onClick={onNavbarToggle}
-            />
-            <Text
-              component="h1"
-              fw={700}
-              lineClamp={1}
-              my={0}
-              size="sm"
-              style={{ minWidth: 0 }}
-            >
-              Operational Anomaly Assistant
-            </Text>
-          </Group>
-          <Group gap="xs" wrap="nowrap" style={{ flexShrink: 0 }}>
-            {run === null ? null : (
-              <Text
-                c="dimmed"
-                lineClamp={1}
-                maw={180}
-                size="sm"
-                title={run.name}
-                visibleFrom="sm"
-              >
-                {run.name}
-              </Text>
-            )}
-            {run === null ? null : (
-              <Badge color="gray" variant="light" visibleFrom="sm">
-                {sourceLabel(run.source)}
-              </Badge>
-            )}
-            {run === null ? null : (
-              <Menu position="bottom-end" width={220}>
-                <Menu.Target>
-                  <Button
-                    aria-label="Export Report"
-                    leftSection={<IconDownload size={16} />}
-                    size="compact-sm"
-                    style={{ flexShrink: 0 }}
-                    variant="light"
-                  >
-                    <Text inherit component="span" visibleFrom="xs">
-                      Export Report
-                    </Text>
-                  </Button>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <DownloadTrigger
-                    data={() => buildMarkdownReport(run)}
-                    fileName={`${fileBase}.md`}
-                    mimeType="text/markdown"
-                  >
-                    {({ download, loading }) => {
-                      return (
-                        <Menu.Item disabled={loading} onClick={download}>
-                          Markdown (.md)
-                        </Menu.Item>
-                      );
-                    }}
-                  </DownloadTrigger>
-                  <DownloadTrigger
-                    data={() => buildJsonReport(run)}
-                    fileName={`${fileBase}.json`}
-                    mimeType="application/json"
-                  >
-                    {({ download, loading }) => {
-                      return (
-                        <Menu.Item disabled={loading} onClick={download}>
-                          Audited JSON (.json)
-                        </Menu.Item>
-                      );
-                    }}
-                  </DownloadTrigger>
-                </Menu.Dropdown>
-              </Menu>
-            )}
-          </Group>
+            Operational Anomaly Assistant
+          </Text>
         </Group>
       </AppShell.Header>
       <AppShell.Navbar>{navbar}</AppShell.Navbar>
       <AppShell.Main>
         <WorkspaceBreadcrumbs />
+        {run === null ? null : <ExportReportButton run={run} />}
         {children}
       </AppShell.Main>
     </AppShell>

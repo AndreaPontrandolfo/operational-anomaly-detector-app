@@ -1,4 +1,5 @@
 import { availableParallelism } from "node:os";
+import { codeInspectorPlugin } from "code-inspector-plugin";
 import { nitro } from "nitro/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
@@ -11,9 +12,16 @@ export default {
       prerender: { concurrency: Math.max(1, availableParallelism()) },
     }),
     nitro(),
+    codeInspectorPlugin({
+      bundler: "vite",
+      hideConsole: true,
+    }),
     react({ compiler: true }),
   ],
   resolve: {
     tsconfigPaths: true,
+  },
+  server: {
+    open: true,
   },
 };

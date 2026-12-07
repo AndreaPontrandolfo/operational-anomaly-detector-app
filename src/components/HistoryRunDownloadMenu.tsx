@@ -37,7 +37,6 @@ export const HistoryRunDownloadMenu = ({
       <Menu.Target>
         <ActionIcon
           aria-label={`Download report for ${run.name}`}
-          color="gray"
           variant="subtle"
         >
           <IconDownload size={16} />

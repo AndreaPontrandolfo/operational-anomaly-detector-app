@@ -173,6 +173,7 @@ type SynthesisContent = z.output<typeof synthesisContentSchema>;
 const verificationViolationCodeSchema = z.enum([
   "UNKNOWN_ANOMALY_ID",
   "MISSING_ANOMALY_CITATION",
+  "EMPTY_SYNTHESIS_SECTION",
   "UNGROUNDED_NUMBER",
   "CAUSAL_LANGUAGE_IN_FACT",
   "MISSING_DATA_LIMITATION",

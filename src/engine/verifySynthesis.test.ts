@@ -475,4 +475,183 @@ describe("verifySynthesis", () => {
     expect(result.violations).toStrictEqual([]);
     expect(result.passed).toBeTruthy();
   });
+
+  test("rejects empty measured_facts and empty hypotheses when anomalies exist", () => {
+    const result = verifySynthesis(
+      {
+        data_limitations: [],
+        hypotheses: [],
+        measured_facts: [],
+      },
+      singleAnomalyContext(),
+    );
+
+    expect(result.passed).toBeFalsy();
+    expect(result.violations).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "EMPTY_SYNTHESIS_SECTION",
+          field: "measured_facts",
+        }),
+        expect.objectContaining({
+          code: "EMPTY_SYNTHESIS_SECTION",
+          field: "hypotheses",
+        }),
+      ]),
+    );
+  });
+
+  test("requires anomaly citations on hypotheses when anomalies exist", () => {
+    const result = verifySynthesis(
+      {
+        data_limitations: [],
+        hypotheses: [
+          {
+            hypothesis: "A retry script may explain the duplicate event.",
+            related_anomaly_ids: [],
+            suggested_check: "Inspect client retry logs.",
+          },
+        ],
+        measured_facts: [
+          {
+            anomaly_ids: ["ANM-001"],
+            statement: "DUPLICATE_TRANSACTION flagged 1 anomaly.",
+          },
+        ],
+      },
+      singleAnomalyContext(),
+    );
+
+    expect(result.passed).toBeFalsy();
+    expect(result.violations).toStrictEqual([
+      expect.objectContaining({
+        code: "MISSING_ANOMALY_CITATION",
+        field: "hypotheses[0].related_anomaly_ids",
+      }),
+    ]);
+  });
+
+  test("requires at least one anomaly-citing fact when anomalies exist alongside malformed rows", () => {
+    const context: SynthesisContext = {
+      anomalies: [
+        buildAnomaly({
+          id: "ANM-001",
+          measuredValue: 2,
+          rule: "REPEATED_FAILURES",
+          severity: "medium",
+          thresholdValue: 4,
+          unit: "failures",
+        }),
+      ],
+      dataQuality: buildDataQuality({
+        malformedCount: 4,
+        totalRows: 10,
+        validRows: 6,
+      }),
+      runName: "Malformed-only fact fixture",
+      thresholds: numberThresholds,
+    };
+
+    const result = verifySynthesis(
+      {
+        data_limitations: ["4 malformed rows were excluded."],
+        hypotheses: [
+          {
+            hypothesis: "A retry loop may explain the failures.",
+            related_anomaly_ids: ["ANM-001"],
+            suggested_check: "Review failed events on ACC-1004.",
+          },
+        ],
+        measured_facts: [
+          {
+            anomaly_ids: [],
+            statement:
+              "4 of 10 rows were malformed and excluded (6 valid rows analyzed).",
+          },
+        ],
+      },
+      context,
+    );
+
+    expect(result.passed).toBeFalsy();
+    expect(result.violations).toStrictEqual([
+      expect.objectContaining({
+        code: "MISSING_ANOMALY_CITATION",
+        field: "measured_facts",
+      }),
+    ]);
+  });
+
+  test("does not let CSV row numbers mask ungrounded counts, while still allowing explicit line references", () => {
+    const context = numberContext();
+    const disguisedCount = verifySynthesis(
+      groundedContent(
+        "ANM-002 recorded 21 abnormal transactions totaling $23.",
+        ["ANM-002"],
+      ),
+      context,
+    );
+    const explicitLines = verifySynthesis(
+      groundedContent(
+        "ANM-002 on CSV lines 21, 23 measured 640 USD against threshold 70 USD.",
+        ["ANM-002"],
+      ),
+      context,
+    );
+    const fabricatedLine = verifySynthesis(
+      groundedContent(
+        "ANM-002 on CSV line 99 measured 640 USD against threshold 70 USD.",
+        ["ANM-002"],
+      ),
+      context,
+    );
+
+    expect(disguisedCount.passed).toBeFalsy();
+    expect(ungroundedMessages(disguisedCount.violations)).toStrictEqual([
+      "21",
+      "23",
+    ]);
+    expect(explicitLines.violations).toStrictEqual([]);
+    expect(explicitLines.passed).toBeTruthy();
+    expect(fabricatedLine.passed).toBeFalsy();
+    expect(ungroundedMessages(fabricatedLine.violations)).toStrictEqual(["99"]);
+  });
+
+  test("rejects generic data limitations that fail to acknowledge malformed rows", () => {
+    const context: SynthesisContext = {
+      anomalies: [
+        buildAnomaly({
+          id: "ANM-001",
+          measuredValue: 2,
+          rule: "REPEATED_FAILURES",
+          severity: "medium",
+          thresholdValue: 4,
+          unit: "failures",
+        }),
+      ],
+      dataQuality: buildDataQuality({
+        malformedCount: 4,
+        totalRows: 10,
+        validRows: 6,
+      }),
+      runName: "Generic limitation fixture",
+      thresholds: numberThresholds,
+    };
+
+    const result = verifySynthesis(
+      {
+        ...groundedContent("REPEATED_FAILURES flagged 1 anomaly.", ["ANM-001"]),
+        data_limitations: ["Timestamps are reported in UTC."],
+      },
+      context,
+    );
+
+    expect(result.passed).toBeFalsy();
+    expect(result.violations).toStrictEqual([
+      expect.objectContaining({
+        code: "MISSING_DATA_LIMITATION",
+        field: "data_limitations",
+      }),
+    ]);
+  });
 });

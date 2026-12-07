@@ -101,10 +101,10 @@ Defaults live in `DEFAULT_THRESHOLDS` (`src/engine/schemas.ts`). `ABNORMAL_TRANS
 1. **Minimal structured input:** Gemini receives only structured JSON (`runName`, `thresholds`, data-quality counts/reason totals, and up to 50 severity-ranked anomaly summaries). Raw CSV text, malformed row bodies, and free-text fields (`type`, `country`, raw values) never reach the model.
 2. **Schema-constrained output:** `@google/genai` is called with `temperature: 0.2`, `responseMimeType: "application/json"`, a response schema, and a 15-second timeout, then validated with Zod (`SynthesisContentSchema`) into `measured_facts`, `hypotheses`, and `data_limitations`.
 3. **Deterministic post-verifier (`verifySynthesis`):**
-   - **ID grounding:** Every cited `ANM-xxx` ID must exist in the run. When anomalies exist, anomaly facts must cite at least one valid ID (grounded malformed-row summary facts may use `anomaly_ids: []`).
-   - **Numeric grounding:** Every number in `measured_facts` must match the run's computed numeric allowlist (tolerance `0.01`).
+   - **Completeness & ID grounding:** Requires non-empty `measured_facts` (and non-empty `hypotheses` when anomalies exist), verifies every cited `ANM-xxx` ID exists, and requires anomaly ID citations on every hypothesis and anomaly fact (grounded malformed-row summary facts may use `anomaly_ids: []`).
+   - **Scoped numeric grounding:** Every number in `measured_facts` must match the run's computed numeric allowlist (tolerance `0.01`). CSV row numbers are excluded from the general numeric allowlist and only permitted inside explicit `line`/`row` references to actual anomaly rows.
    - **Fact vs. hypothesis separation:** Rejects causal/speculative language (`caused by`, `due to`, `because`, `fraud`, `attack`, `bug`, `likely`, `probably`, `suggests`, etc.) inside `measured_facts`.
-   - **Data-quality honesty:** Rejects an empty `data_limitations` array when `malformedCount > 0`.
+   - **Data-quality honesty:** Requires `data_limitations` to explicitly acknowledge malformed/excluded rows when `malformedCount > 0`.
 4. **Retry and automatic fallback (`runSynthesisPipeline`):** On invalid JSON, schema mismatch, or verifier rejection, Gemini is retried **once** with the exact violation list appended. If the retry fails — or on timeout/network/API error — the pipeline falls back automatically to `generateDeterministicSynthesis` and records the full audit trail (`provider`, `mode`, `model`, `attempts`, `verifierPassed`, `violationsCaught`, `fallbackReason`).
 
 ## Testing and quality gates
@@ -132,7 +132,7 @@ Individual scripts:
 
 1. **Rule blind spots:** Patterns outside the four explicit rules (e.g. slow drains, impossible travel) are not detected.
 2. **Flat numeric allowlist:** `verifySynthesis` validates that numbers in `measured_facts` exist in the run's computed allowlist, not that a number is paired with the right attribute (e.g. swapping two anomalies' values).
-3. **Free-form hypotheses & data-limitation wording:** Numbers inside `hypotheses` are not checked against the allowlist, and `MISSING_DATA_LIMITATION` only verifies that `data_limitations` is non-empty when malformed rows exist.
+3. **Free-form hypotheses:** Numbers inside `hypotheses` are not checked against the numeric allowlist (only anomaly IDs are verified).
 4. **Input surface:** While raw CSV rows never reach Gemini, `runName` (filename) and `accountId` strings do; output remains schema- and verifier-gated.
 5. **Cross-currency & concurrency:** `abnormalHardCap` is not FX-normalized, and `data/app.db` is single-node SQLite with no auth or multi-writer concurrency.
 

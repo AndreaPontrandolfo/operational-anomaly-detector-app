@@ -35,9 +35,12 @@ const percentageScale = 100;
 const anomalyIdExpression = String.raw`\bANM-\d+\b`;
 const isoTimestampExpression = String.raw`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?`;
 const isoDateExpression = String.raw`\d{4}-\d{2}-\d{2}`;
+const rowReferenceExpression = String.raw`\b(?:csv\s+)?(?:lines?|rows?)\s+\d+(?:\s*(?:and|to|[,–-])\s*\d+)*\b`;
 const formattedNumberExpression = String.raw`(?<!\w)[$€£]?\d{1,3}(?:,\d{3})*(?:\.\d+)?%?(?!\w)`;
 const plainNumberExpression = String.raw`\d+(?:\.\d+)?`;
 const causalExpression = String.raw`\b(?:appears to be|caused by|due to|because|fraudulent|fraud|compromised|attack|bug|outage|likely|probably|possibly|suggests|indicates|implies)\b`;
+const malformedAcknowledgementExpression =
+  /\b(?:malformed|invalid|corrupt(?:ed)?|excluded|skipped|unparseable)\b/i;
 
 const buildViolation = (
   code: VerificationViolation["code"],
@@ -121,10 +124,6 @@ const buildNumericAllowlist = (context: SynthesisContext): Set<number> => {
   for (const anomaly of anomalies) {
     addFiniteNumber(allowed, anomaly.measuredValue);
     addFiniteNumber(allowed, anomaly.thresholdValue);
-
-    for (const rowNumber of anomaly.rowNumbers) {
-      addFiniteNumber(allowed, rowNumber);
-    }
   }
 
   const denominators = [dataQuality.totalRows];
@@ -140,6 +139,18 @@ const buildNumericAllowlist = (context: SynthesisContext): Set<number> => {
   }
 
   return allowed;
+};
+
+const collectKnownRowNumbers = (anomalies: readonly Anomaly[]): Set<number> => {
+  const rowNumbers = new Set<number>();
+
+  for (const anomaly of anomalies) {
+    for (const rowNumber of anomaly.rowNumbers) {
+      rowNumbers.add(rowNumber);
+    }
+  }
+
+  return rowNumbers;
 };
 
 const collectIdTokens = (anomalies: readonly Anomaly[]): string[] => {
@@ -163,9 +174,30 @@ const collectIdTokens = (anomalies: readonly Anomaly[]): string[] => {
     .toSorted((left, right) => right.length - left.length);
 };
 
+const stripKnownRowReferences = (
+  text: string,
+  knownRowNumbers: ReadonlySet<number>,
+): string => {
+  if (knownRowNumbers.size === 0) {
+    return text;
+  }
+
+  return text.replaceAll(
+    new RegExp(rowReferenceExpression, "gi"),
+    (reference) => {
+      return reference.replaceAll(/\d+/g, (digits) => {
+        const parsed = Number.parseInt(digits, 10);
+
+        return knownRowNumbers.has(parsed) ? " " : digits;
+      });
+    },
+  );
+};
+
 const stripGroundedTokens = (
   statement: string,
   anomalies: readonly Anomaly[],
+  knownRowNumbers: ReadonlySet<number>,
 ): string => {
   let text = statement
     .replaceAll(new RegExp(anomalyIdExpression, "gi"), " ")
@@ -179,7 +211,7 @@ const stripGroundedTokens = (
     );
   }
 
-  return text;
+  return stripKnownRowReferences(text, knownRowNumbers);
 };
 
 const parseNumericToken = (token: string): number | null => {
@@ -318,13 +350,14 @@ const collectUngroundedNumbers = (
   statement: string,
   field: string,
   anomalies: readonly Anomaly[],
+  knownRowNumbers: ReadonlySet<number>,
   allowed: ReadonlySet<number>,
 ): VerificationViolation[] => {
   const violations: VerificationViolation[] = [];
   const seen = new Set<number>();
 
   for (const value of extractNumbers(
-    stripGroundedTokens(statement, anomalies),
+    stripGroundedTokens(statement, anomalies, knownRowNumbers),
   )) {
     if (seen.has(value)) {
       continue;
@@ -379,6 +412,7 @@ const verifyMeasuredFact = (
   index: number,
   context: SynthesisContext,
   knownAnomalyIds: ReadonlySet<string>,
+  knownRowNumbers: ReadonlySet<number>,
   allowed: ReadonlySet<number>,
 ): VerificationViolation[] => {
   const idField = `measured_facts[${String(index)}].anomaly_ids`;
@@ -406,6 +440,7 @@ const verifyMeasuredFact = (
       fact.statement,
       statementField,
       context.anomalies,
+      knownRowNumbers,
       allowed,
     ),
     ...collectCausalLanguage(fact.statement, statementField),
@@ -417,11 +452,26 @@ const verifyMeasuredFact = (
 const verifyHypothesis = (
   hypothesis: SynthesisContent["hypotheses"][number],
   index: number,
+  context: SynthesisContext,
   knownAnomalyIds: ReadonlySet<string>,
 ): VerificationViolation[] => {
   const idField = `hypotheses[${String(index)}].related_anomaly_ids`;
+  const violations: VerificationViolation[] = [];
 
-  return [
+  if (
+    context.anomalies.length > 0 &&
+    hypothesis.related_anomaly_ids.length === 0
+  ) {
+    violations.push(
+      buildViolation(
+        "MISSING_ANOMALY_CITATION",
+        idField,
+        "Hypotheses must cite at least one anomaly id when anomalies are present.",
+      ),
+    );
+  }
+
+  violations.push(
     ...collectUnknownIdViolations(
       hypothesis.related_anomaly_ids,
       idField,
@@ -437,7 +487,15 @@ const verifyHypothesis = (
       `hypotheses[${String(index)}].suggested_check`,
       knownAnomalyIds,
     ),
-  ];
+  );
+
+  return violations;
+};
+
+const acknowledgesMalformedRows = (limitations: readonly string[]): boolean => {
+  return limitations.some((entry) =>
+    malformedAcknowledgementExpression.test(entry),
+  );
 };
 
 export const verifySynthesis = (
@@ -447,28 +505,69 @@ export const verifySynthesis = (
   const knownAnomalyIds = new Set(
     context.anomalies.map((anomaly) => anomaly.id),
   );
+  const knownRowNumbers = collectKnownRowNumbers(context.anomalies);
   const allowed = buildNumericAllowlist(context);
   const violations: VerificationViolation[] = [];
 
+  if (content.measured_facts.length === 0) {
+    violations.push(
+      buildViolation(
+        "EMPTY_SYNTHESIS_SECTION",
+        "measured_facts",
+        "Synthesis must include at least one measured fact.",
+      ),
+    );
+  } else if (
+    context.anomalies.length > 0 &&
+    !content.measured_facts.some((fact) => fact.anomaly_ids.length > 0)
+  ) {
+    violations.push(
+      buildViolation(
+        "MISSING_ANOMALY_CITATION",
+        "measured_facts",
+        "At least one measured fact must cite a detected anomaly when anomalies are present.",
+      ),
+    );
+  }
+
+  if (context.anomalies.length > 0 && content.hypotheses.length === 0) {
+    violations.push(
+      buildViolation(
+        "EMPTY_SYNTHESIS_SECTION",
+        "hypotheses",
+        "Synthesis must include at least one hypothesis when anomalies are present.",
+      ),
+    );
+  }
+
   for (const [index, fact] of content.measured_facts.entries()) {
     violations.push(
-      ...verifyMeasuredFact(fact, index, context, knownAnomalyIds, allowed),
+      ...verifyMeasuredFact(
+        fact,
+        index,
+        context,
+        knownAnomalyIds,
+        knownRowNumbers,
+        allowed,
+      ),
     );
   }
 
   for (const [index, hypothesis] of content.hypotheses.entries()) {
-    violations.push(...verifyHypothesis(hypothesis, index, knownAnomalyIds));
+    violations.push(
+      ...verifyHypothesis(hypothesis, index, context, knownAnomalyIds),
+    );
   }
 
   if (
     context.dataQuality.malformedCount > 0 &&
-    content.data_limitations.length === 0
+    !acknowledgesMalformedRows(content.data_limitations)
   ) {
     violations.push(
       buildViolation(
         "MISSING_DATA_LIMITATION",
         "data_limitations",
-        "Data limitations must acknowledge malformed rows when invalid records were excluded.",
+        "Data limitations must acknowledge malformed or excluded rows when invalid records were skipped.",
       ),
     );
   }

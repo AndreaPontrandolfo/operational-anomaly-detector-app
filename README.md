@@ -6,7 +6,7 @@ The app runs end to end with no API key. When `GEMINI_API_KEY` is absent or empt
 
 ## Quick start
 
-Requires Node.js 22+ (`>=22.23.1`) and pnpm 12+ (`pnpm@12.11.2`, configured to auto-manage Node via `pnpm-workspace.yaml`).
+Requires Node.js 26+ (`>=26.14.0`) and pnpm 12+ (`pnpm@12.11.2`, configured to auto-manage Node via `pnpm-workspace.yaml`).
 
 ```bash
 pnpm install
@@ -21,7 +21,7 @@ pnpm dev
 cp .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `.env` and restart `pnpm dev`. Both `pnpm dev` (via Node 22's built-in `process.loadEnvFile()`) and `pnpm start` load `.env` automatically. `.env` and `data/*.db*` are gitignored.
+Set `GEMINI_API_KEY` in `.env` and restart `pnpm dev`. Both `pnpm dev` (via Node's built-in `process.loadEnvFile()`) and `pnpm start` load `.env` automatically. `.env` and `data/*.db*` are gitignored.
 
 | Variable         | Meaning                                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |

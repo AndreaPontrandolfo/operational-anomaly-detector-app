@@ -10,6 +10,7 @@ import {
   Text,
 } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
+import { WorkspaceBreadcrumbs } from "@/components/WorkspaceBreadcrumbs";
 import { buildJsonReport } from "@/engine/buildJsonReport";
 import { buildMarkdownReport } from "@/engine/buildMarkdownReport";
 import type { AnalysisRun } from "@/engine/schemas";
@@ -165,7 +166,10 @@ export const AppLayout = ({
         </Group>
       </AppShell.Header>
       <AppShell.Navbar>{navbar}</AppShell.Navbar>
-      <AppShell.Main>{children}</AppShell.Main>
+      <AppShell.Main>
+        <WorkspaceBreadcrumbs />
+        {children}
+      </AppShell.Main>
     </AppShell>
   );
 };

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   type AnomalyService,
   createAnomalyService,
@@ -28,8 +30,17 @@ const createProvider = (env: ServerEnv): SynthesisProvider | null => {
   });
 };
 
+const loadLocalEnvFile = (): void => {
+  const envPath = join(process.cwd(), ".env");
+
+  if (existsSync(envPath)) {
+    process.loadEnvFile(envPath);
+  }
+};
+
 export const getDefaultAnomalyService = (): AnomalyService => {
   if (singleton === undefined) {
+    loadLocalEnvFile();
     const env = getServerEnv();
     const database = createDatabase();
 

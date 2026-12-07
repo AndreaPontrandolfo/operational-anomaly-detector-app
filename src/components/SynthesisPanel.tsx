@@ -1,13 +1,5 @@
 import type { ReactElement } from "react";
-import {
-  Badge,
-  DataList,
-  Group,
-  Paper,
-  Stack,
-  Text,
-  Title,
-} from "@mantine/core";
+import { Badge, DataList, Paper, Stack, Text, Title } from "@mantine/core";
 import { AnomalyBadgeList } from "@/components/AnomalyBadgeList";
 import type {
   SynthesisAudit,
@@ -68,7 +60,7 @@ export const SynthesisPanel = ({
   return (
     <Paper withBorder p="md" radius="md">
       <Stack gap="md">
-        <Group align="center" justify="space-between">
+        <Stack>
           <Stack gap={2}>
             <Title order={3}>AI Synthesis</Title>
             <Text c="dimmed">
@@ -79,7 +71,7 @@ export const SynthesisPanel = ({
           <Badge color={status.color} variant="light">
             {status.label}
           </Badge>
-        </Group>
+        </Stack>
         <Stack gap="sm">
           {synthesisContent.hypotheses.length === 0 ? (
             <Text c="dimmed" size="sm">

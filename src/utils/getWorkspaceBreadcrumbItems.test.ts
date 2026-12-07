@@ -7,7 +7,7 @@ describe("getWorkspaceBreadcrumbItems", () => {
   test("labels the overview page", () => {
     expect(
       getWorkspaceBreadcrumbItems({ routeId: "/", runId: undefined }),
-    ).toStrictEqual([{ label: "Overview" }]);
+    ).toStrictEqual([{ label: "Home" }]);
   });
 
   test("starts the new analysis page at overview", () => {
@@ -17,7 +17,7 @@ describe("getWorkspaceBreadcrumbItems", () => {
         runId: undefined,
       }),
     ).toStrictEqual([
-      { label: "Overview", to: "/" },
+      { label: "Home", to: "/" },
       { label: "New Analysis" },
     ]);
   });
@@ -25,13 +25,13 @@ describe("getWorkspaceBreadcrumbItems", () => {
   test("starts the history page at home", () => {
     expect(
       getWorkspaceBreadcrumbItems({ routeId: "/history", runId: undefined }),
-    ).toStrictEqual([{ label: "Overview", to: "/" }, { label: "History" }]);
+    ).toStrictEqual([{ label: "Home", to: "/" }, { label: "History" }]);
   });
 
   test("starts the settings page at home", () => {
     expect(
       getWorkspaceBreadcrumbItems({ routeId: "/settings", runId: undefined }),
-    ).toStrictEqual([{ label: "Overview", to: "/" }, { label: "Settings" }]);
+    ).toStrictEqual([{ label: "Home", to: "/" }, { label: "Settings" }]);
   });
 
   test("links a run overview back through history", () => {
@@ -41,7 +41,7 @@ describe("getWorkspaceBreadcrumbItems", () => {
         runId,
       }),
     ).toStrictEqual([
-      { label: "Overview", to: "/" },
+      { label: "Home", to: "/" },
       { label: "History", to: "/history" },
       { label: runId },
     ]);

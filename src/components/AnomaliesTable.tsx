@@ -1,5 +1,5 @@
 import { DataTable, type DataTableSortStatus } from "mantine-datatable";
-import { type ReactElement, useEffect, useState } from "react";
+import { type ReactElement, useState } from "react";
 import {
   Group,
   MultiSelect,
@@ -20,8 +20,6 @@ interface AnomaliesTableProps {
   anomalies: readonly Anomaly[];
   loading: boolean;
   onSelectAnomaly: (anomalyId: string) => void;
-  revealNonce: number;
-  selectedAnomalyId: string | null;
   triage: Record<string, TriageEntry>;
 }
 
@@ -145,8 +143,6 @@ export const AnomaliesTable = ({
   anomalies,
   loading,
   onSelectAnomaly,
-  revealNonce,
-  selectedAnomalyId,
   triage,
 }: AnomaliesTableProps): ReactElement => {
   const [query, setQuery] = useState("");
@@ -157,26 +153,6 @@ export const AnomaliesTable = ({
     columnAccessor: "id",
     direction: "asc",
   });
-
-  useEffect(() => {
-    if (selectedAnomalyId === null || revealNonce === 0) {
-      return;
-    }
-
-    const handle = window.requestAnimationFrame(() => {
-      const node = document.querySelector(
-        `[data-anomaly-id="${CSS.escape(selectedAnomalyId)}"]`,
-      );
-
-      if (node instanceof HTMLElement) {
-        node.scrollIntoView({ block: "nearest" });
-      }
-    });
-
-    return () => {
-      window.cancelAnimationFrame(handle);
-    };
-  }, [revealNonce, selectedAnomalyId]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = anomalies.filter((anomaly) => {
@@ -344,13 +320,6 @@ export const AnomaliesTable = ({
             title: "Triage Status",
           },
         ]}
-        rowBackgroundColor={(anomaly) => {
-          if (anomaly.id === selectedAnomalyId) {
-            return "blue.1";
-          }
-
-          return undefined;
-        }}
         onSortStatusChange={setSortStatus}
         onRowClick={({ record }) => {
           onSelectAnomaly(record.id);

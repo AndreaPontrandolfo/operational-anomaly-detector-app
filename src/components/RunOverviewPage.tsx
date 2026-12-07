@@ -5,21 +5,14 @@ import { AnomalyBadgeList } from "@/components/AnomalyBadgeList";
 import { AnomalyCharts } from "@/components/AnomalyCharts";
 import { AppErrorBoundary } from "@/components/AppErrorBoundary";
 import { DataQualityPanel } from "@/components/DataQualityPanel";
-import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { RunRulesSummary } from "@/components/RunRulesSummary";
 import { SummaryStats } from "@/components/SummaryStats";
 import { SynthesisPanel } from "@/components/SynthesisPanel";
-import type { AnalysisRun, MeasuredFact, TriageStatus } from "@/engine/schemas";
+import type { AnalysisRun, MeasuredFact } from "@/engine/schemas";
 
 interface RunOverviewPageProps {
-  isDrawerOpen: boolean;
-  onCloseDrawer: () => void;
-  onSaveTriage: (status: TriageStatus, note: string) => void;
   onSelectAnomaly: (anomalyId: string) => void;
-  revealNonce: number;
   run: AnalysisRun;
-  savingTriage: boolean;
-  selectedAnomalyId: string | null;
 }
 
 const renderVerifiedFacts = (
@@ -59,23 +52,11 @@ const renderVerifiedFacts = (
 };
 
 export const RunOverviewPage = ({
-  isDrawerOpen,
-  onCloseDrawer,
-  onSaveTriage,
   onSelectAnomaly,
-  revealNonce,
   run,
-  savingTriage,
-  selectedAnomalyId,
 }: RunOverviewPageProps): ReactElement => {
   const { anomalies, dataQuality, id, synthesis, thresholds, triage } = run;
   const measuredFacts = synthesis.content.measured_facts;
-  const selectedMeasuredFacts =
-    selectedAnomalyId === null
-      ? []
-      : measuredFacts.filter((fact) =>
-          fact.anomaly_ids.includes(selectedAnomalyId),
-        );
 
   return (
     <>
@@ -102,33 +83,15 @@ export const RunOverviewPage = ({
           </Title>
           <AppErrorBoundary>
             <AnomaliesTable
-              key={`${id}:${String(revealNonce)}`}
+              key={id}
               anomalies={anomalies}
               loading={false}
-              revealNonce={revealNonce}
-              selectedAnomalyId={selectedAnomalyId}
               triage={triage}
               onSelectAnomaly={onSelectAnomaly}
             />
           </AppErrorBoundary>
         </Stack>
       </Paper>
-      <EvidenceDrawer
-        key={selectedAnomalyId ?? "none"}
-        measuredFacts={selectedMeasuredFacts}
-        opened={isDrawerOpen}
-        saving={savingTriage}
-        anomaly={
-          anomalies.find((item) => item.id === selectedAnomalyId) ?? null
-        }
-        triage={
-          selectedAnomalyId === null
-            ? null
-            : (triage[selectedAnomalyId] ?? null)
-        }
-        onClose={onCloseDrawer}
-        onSave={onSaveTriage}
-      />
     </>
   );
 };

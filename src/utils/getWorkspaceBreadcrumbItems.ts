@@ -4,6 +4,7 @@ export interface WorkspaceBreadcrumbItem {
 }
 
 interface GetWorkspaceBreadcrumbItemsInput {
+  anomalyId?: string | undefined;
   routeId: string;
   runId: string | undefined;
 }
@@ -19,6 +20,7 @@ const historyCrumb: WorkspaceBreadcrumbItem = {
 };
 
 export const getWorkspaceBreadcrumbItems = ({
+  anomalyId,
   routeId,
   runId,
 }: GetWorkspaceBreadcrumbItemsInput): WorkspaceBreadcrumbItem[] | null => {
@@ -44,6 +46,19 @@ export const getWorkspaceBreadcrumbItems = ({
 
   if (routeId === "/runs/$runId") {
     return [homeCrumb, historyCrumb, { label: runId }];
+  }
+
+  if (
+    (routeId === "/runs_/$runId/anomalies/$anomalyId" ||
+      routeId === "/runs/$runId/anomalies/$anomalyId") &&
+    anomalyId !== undefined
+  ) {
+    return [
+      homeCrumb,
+      historyCrumb,
+      { label: runId, to: `/runs/${runId}` },
+      { label: anomalyId },
+    ];
   }
 
   return null;

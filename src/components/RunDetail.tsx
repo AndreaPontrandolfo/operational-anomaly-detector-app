@@ -1,68 +1,40 @@
 import { type ReactElement, useState } from "react";
 import { Alert, Stack } from "@mantine/core";
+import { useNavigate } from "@tanstack/react-router";
 import { RunOverviewPage } from "@/components/RunOverviewPage";
 import { WorkspaceLayout } from "@/components/WorkspaceLayout";
-import type { AnalysisRun, TriageStatus } from "@/engine/schemas";
-import { updateTriageFn } from "@/server/functions/updateTriageFn";
-import { formatWorkspaceActionError } from "@/utils/formatWorkspaceActionError";
+import type { AnalysisRun } from "@/engine/schemas";
 
 interface RunDetailProps {
   initialRun: AnalysisRun;
 }
 
 export const RunDetail = ({ initialRun }: RunDetailProps): ReactElement => {
-  const [run, setRun] = useState(initialRun);
-  const [isSavingTriage, setIsSavingTriage] = useState(false);
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const [selectedAnomalyId, setSelectedAnomalyId] = useState<string | null>(
-    null,
-  );
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [revealNonce, setRevealNonce] = useState(0);
 
   const handleSelectAnomaly = (anomalyId: string): void => {
-    if (!run.anomalies.some((item) => item.id === anomalyId)) {
+    if (!initialRun.anomalies.some((item) => item.id === anomalyId)) {
       setError(`Anomaly ${anomalyId} is not in this run.`);
 
       return;
     }
 
     setError(null);
-    setSelectedAnomalyId(anomalyId);
-    setIsDrawerOpen(true);
-    setRevealNonce((current) => current + 1);
-  };
-
-  const handleSaveTriage = (status: TriageStatus, note: string): void => {
-    if (selectedAnomalyId === null) {
-      return;
-    }
-
-    const anomalyId = selectedAnomalyId;
-
-    setIsSavingTriage(true);
-    setError(null);
-    updateTriageFn({
-      data: {
-        anomalyId,
-        note,
-        runId: run.id,
-        status,
-      },
-    })
-      .then((updated) => {
-        setRun(updated);
-      })
-      .catch((saveError: unknown) => {
-        setError(formatWorkspaceActionError(saveError));
-      })
-      .finally(() => {
-        setIsSavingTriage(false);
-      });
+    navigate({
+      params: { anomalyId, runId: initialRun.id },
+      to: "/runs/$runId/anomalies/$anomalyId",
+    }).catch((navigationError: unknown) => {
+      setError(
+        navigationError instanceof Error
+          ? navigationError.message
+          : "Failed to open anomaly details.",
+      );
+    });
   };
 
   return (
-    <WorkspaceLayout run={run}>
+    <WorkspaceLayout run={initialRun}>
       <Stack gap="lg">
         {error === null ? null : (
           <Alert
@@ -78,16 +50,8 @@ export const RunDetail = ({ initialRun }: RunDetailProps): ReactElement => {
           </Alert>
         )}
         <RunOverviewPage
-          isDrawerOpen={isDrawerOpen}
-          revealNonce={revealNonce}
-          run={run}
-          savingTriage={isSavingTriage}
-          selectedAnomalyId={selectedAnomalyId}
-          onSaveTriage={handleSaveTriage}
+          run={initialRun}
           onSelectAnomaly={handleSelectAnomaly}
-          onCloseDrawer={() => {
-            setIsDrawerOpen(false);
-          }}
         />
       </Stack>
     </WorkspaceLayout>

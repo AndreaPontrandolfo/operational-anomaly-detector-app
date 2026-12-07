@@ -16,10 +16,7 @@ describe("getWorkspaceBreadcrumbItems", () => {
         routeId: "/new-analysis",
         runId: undefined,
       }),
-    ).toStrictEqual([
-      { label: "Home", to: "/" },
-      { label: "New Analysis" },
-    ]);
+    ).toStrictEqual([{ label: "Home", to: "/" }, { label: "New Analysis" }]);
   });
 
   test("starts the history page at home", () => {
@@ -44,6 +41,21 @@ describe("getWorkspaceBreadcrumbItems", () => {
       { label: "Home", to: "/" },
       { label: "History", to: "/history" },
       { label: runId },
+    ]);
+  });
+
+  test("links an anomaly detail page back through the run and history", () => {
+    expect(
+      getWorkspaceBreadcrumbItems({
+        anomalyId: "ANM-005",
+        routeId: "/runs_/$runId/anomalies/$anomalyId",
+        runId,
+      }),
+    ).toStrictEqual([
+      { label: "Home", to: "/" },
+      { label: "History", to: "/history" },
+      { label: runId, to: `/runs/${runId}` },
+      { label: "ANM-005" },
     ]);
   });
 

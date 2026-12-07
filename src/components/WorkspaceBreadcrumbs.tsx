@@ -6,12 +6,12 @@ import { getWorkspaceBreadcrumbItems } from "@/utils/getWorkspaceBreadcrumbItems
 
 export const WorkspaceBreadcrumbs = (): ReactElement | null => {
   const matches = useMatches();
-  const { runId } = useParams({ strict: false });
+  const { anomalyId, runId } = useParams({ strict: false });
   const routeId = matches.at(-1)?.routeId;
   const breadcrumbItems =
     routeId === undefined
       ? null
-      : getWorkspaceBreadcrumbItems({ routeId, runId });
+      : getWorkspaceBreadcrumbItems({ anomalyId, routeId, runId });
 
   if (breadcrumbItems === null) {
     return null;

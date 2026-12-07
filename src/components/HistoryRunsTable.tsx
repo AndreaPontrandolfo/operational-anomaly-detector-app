@@ -113,6 +113,11 @@ export const HistoryRunsTable = ({
           textAlign: "right",
         },
         {
+          accessor: "malformedCount",
+          title: "Malformed rows",
+          textAlign: "right",
+        },
+        {
           accessor: "anomalyCount",
           title: "Anomalies",
           textAlign: "right",
